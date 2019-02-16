@@ -35,7 +35,7 @@ signalRight = waveFile.Signals[1];  // Channels.Right
 signalThird = waveFile.Signals[2];  // if it exists
 
 ```
-By default the sample values are normalized by the maximum bit depth value. If you need to work with original samples set the parameter ```normalized``` in ```WaveFile``` constructor to false:
+By default the sample values are normalized by the maximum bit depth value onto range [-1, 1]. If you need to work with original sample values, set the parameter ```normalized``` in ```WaveFile``` constructor to false:
 
 ```C#
 var waveFile = new WaveFile(stream, false);
@@ -49,13 +49,17 @@ var waveFile = new WaveFile(stream, false);
 
 Supported bit depths are { 8, 16, 24, 32 }.
 
-WaveFmt is the conventional WAV-structure containing the following information:
+```WaveFmt``` is the conventional WAV-structure containing the following information:
 
-| Property      | Meaning                     |
-| ------------- | --------------------------- |
-| AudioFormat   | 1 (PCM)                     |
-| ChannelCount  | 1 - mono, 2 - stereo, etc.  |
-| ChannelCount  | 1 - mono, 2 - stereo, etc.  |
+| Property            | Meaning                                        |
+| ------------------- | ---------------------------------------------- |
+| AudioFormat         | 1 (PCM)                                        |
+| ChannelCount        | 1 - mono, 2 - stereo, etc.                     |
+| SamplingRate        | Sampling rate (frequency)                      |
+| BitsPerSample       | Bit depth (8, 16, 24, 32)                      |
+| Align               | ChannelCount * BitsPerSample / 8               |
+| ByteRate            | SamplingRate * NumChannels * BitsPerSample / 8 |
+
 
 Example of saving one signal to wave file (mono):
 
@@ -67,7 +71,7 @@ using (var stream = new FileStream("saved_mono.wav", FileMode.Create))
 }
 ```
 
-The second parameter is *bit depth*, or number of bits per sample. By default it's 16.
+The second parameter is optional and represents the *bit depth*, or number of bits per sample. By default it's 16.
 
 Saving two signals to wave file (stereo):
 
@@ -88,7 +92,7 @@ using (var stream = new FileStream("saved_stereo.wav", FileMode.Create))
 Only very basic recording is supported. During the recording process no audiodata can be processed online. After calling the ```StopRecording``` method the new file will be created containing recorded sound:
 
 ```C#
-IAudioRecorder = new MciAudioRecorder();
+IAudioRecorder recorder = new MciAudioRecorder();
 
 // ...in some event handler
 recorder.StartRecording(16000);
