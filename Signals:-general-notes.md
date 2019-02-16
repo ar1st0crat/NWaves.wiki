@@ -46,9 +46,10 @@ var copy = signal.Copy();
 
 Properties:
 
-- s.Length
 - s.SamplingRate
 - s.Samples
+- s.Length (in samples)
+- s.Duration (in seconds)
 
 Methods:
 
