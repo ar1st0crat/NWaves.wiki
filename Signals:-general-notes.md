@@ -1,5 +1,3 @@
-# Signals: general notes
-
 Digital signals and systems are two most fundamental concepts in DSP. In NWaves signals are represented with classes ```DiscreteSignal``` and ```ComplexDiscreteSignal```. There are at least two ways to look at the digital signal: 1) as some enumerable concept or a stream; 2) simply as array of values sampled at a certain frequency. NWaves follows the second approach focusing on easy and efficient indexing and block copying of samples.
 
 ## DiscreteSignal
