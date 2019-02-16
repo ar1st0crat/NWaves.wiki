@@ -51,14 +51,14 @@ Supported bit depths are { 8, 16, 24, 32 }.
 
 ```WaveFmt``` is the conventional WAV-structure containing the following information:
 
-| Property            | Meaning                                        |
-| ------------------- | ---------------------------------------------- |
-| AudioFormat         | 1 (PCM)                                        |
-| ChannelCount        | 1 - mono, 2 - stereo, etc.                     |
-| SamplingRate        | Sampling rate (frequency)                      |
-| BitsPerSample       | Bit depth (8, 16, 24, 32)                      |
-| Align               | ChannelCount * BitsPerSample / 8               |
-| ByteRate            | SamplingRate * NumChannels * BitsPerSample / 8 |
+| Property            | Meaning                                         |
+| ------------------- | ----------------------------------------------- |
+| AudioFormat         | 1 (PCM)                                         |
+| ChannelCount        | 1 - mono, 2 - stereo, etc.                      |
+| SamplingRate        | Sampling rate (frequency)                       |
+| BitsPerSample       | Bit depth (8, 16, 24, 32)                       |
+| Align               | ChannelCount * BitsPerSample / 8                |
+| ByteRate            | SamplingRate * ChannelCount * BitsPerSample / 8 |
 
 
 Example of saving one signal to wave file (mono):
