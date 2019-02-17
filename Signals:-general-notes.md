@@ -2,10 +2,12 @@ Digital signals and systems are two most fundamental concepts in DSP. In NWaves 
 
 ## DiscreteSignal
 
-```DiscreteSignal``` class is a handy wrapper around array of real-valued 32-bit samples with their sampling rate. It provides a handful of easy-to-use methods (listed below) and one can switch easily between a signal and its underlying ```float[]``` array referenced by the ```Samples``` property. Samples are mutable and indexable. By default construction of ```DiscreteSignal``` does not produce extra-copy of the sample array.
+```DiscreteSignal``` class is a handy wrapper around array of real-valued 32-bit samples with their sampling rate. It provides a handful of easy-to-use methods (listed below) and one can switch easily between a signal and its underlying ```float[]``` array referenced by the ```Samples``` property. Samples are mutable and indexable. By default construction of ```DiscreteSignal``` does *not* produce extra-copy of the sample array.
+
+The sampling rate must be specified in the first parameter of signal constructor (sampling rate defines the number of samples per one second of an ideally sampled signal).
 
 ```C#
-float[] samples = {1, 3, 5, 7, 8, 1, 2, 3, 5, 7, 2, 1, 9, 2, 1, 4 ,5, 6f};
+float[] samples = { 1, 3, 5, 7, 8, 1, 2, 3, 5, 7, 2, 1, 9, 2, 1, 4, 5, 6f };
 
 // no copy
 var signal = new DiscreteSignal(16000, samples);
@@ -59,7 +61,7 @@ non-mutating:
 - s = s1.Superimpose(s2) (or simply: s = s1 + s2)
 - s = s1.Subtract(s2) (or simply: s = s1 - s2)
 - z = s + 10 (add constant 10 to each sample)
-- z = s - 10 (subtract constant 10 to each sample)
+- z = s - 10 (subtract constant 10 from each sample)
 - z = s.SuperimposeMany(click, positions)
 - z = s.Delay(200)
 - z = s.Delay(-200)
@@ -106,7 +108,7 @@ var normSignal = s - mean;
 normSignal.Attenuate(sigma);
 ```
 
-Note that each intermediate non-mutating operation allocates new memory, so if you're not going to need these temporary signals, it can become too wasteful of memory if they are very large. Switch to arrays in these situations and handle them manually. NWaves offers many overloaded methods both for arrays and signals, so you can work almost always with ```float[]``` arrays and don't use ```DiscreteSignal``` at all. Anyway, the construction itself of a signal from array costs nothing.
+Note that each intermediate non-mutating operation allocates new memory, so if you're not going to need these temporary signals, it can become too wasteful of memory if they are very large. Switch to arrays in these situations and handle them manually. NWaves offers many overloaded methods both for arrays and signals, so you can work almost always with ```float[]``` arrays and don't use ```DiscreteSignal``` at all. Anyway, the construction of a signal from an array costs nothing.
 
 #### Details
 
@@ -132,6 +134,8 @@ var shifted = signal.Delay(-2);
 // delayed : 0 0 1 2 3 4 5 (length 7)
 // shifted : 3 4 5         (length 3)
 ```
+
+Indexing ```s[100, 612]``` is like slicing in Python: create copy of the signal starting at index 100 and ending at index 612 exclusively.
 
 ```s.Energy(512, 1024)``` means: compute energy of the signal ```s``` from sample with start index 512 to sample with end index 1024 (exclusively). Other features (rms, zcr, entropy) also can be computed for the entire signal and only for some fragment of a signal.
 
@@ -186,7 +190,7 @@ non-mutating:
 - c = c1.Superimpose(c2) (or simply: c = c1 + c2)
 - c = c1.Subtract(c2) (or simply: c = c1 - c2)
 - z = c + 10 (add constant 10 to each sample)
-- z = c - 10 (subtract constant 10 to each sample)
+- z = c - 10 (subtract constant 10 from each sample)
 - z = c.Delay(200)
 - z = c.Delay(-200)
 - z = c.Repeat(3)
@@ -209,9 +213,9 @@ mutating:
 ```ComplexDiscreteSignal``` can be constructed the same ways as ```DiscreteSignal```, except that imaginary parts can also be specified (or zeros by default):
 
 ```C#
-var c = new ComplexDiscreteSignal(8000, realSamples);
-var c = new ComplexDiscreteSignal(8000, realSamples, imagSamples);
-var c = new ComplexDiscreteSignal(8000, Enumerable.Range(0, 100));
+var c1 = new ComplexDiscreteSignal(8000, realSamples);
+var c2 = new ComplexDiscreteSignal(8000, realSamples, imagSamples);
+var c3 = new ComplexDiscreteSignal(8000, Enumerable.Range(0, 100));
 ```
 
 Complex signal can be obtained from ```DiscreteSignal```:
