@@ -2,8 +2,8 @@ Welcome to the NWaves wiki!
 
 - [Signals: general notes](https://github.com/ar1st0crat/NWaves/wiki/Signals:-general-notes)
 - [Input/output, playback and recording](https://github.com/ar1st0crat/NWaves/wiki/Input-output,-playback-and-recording)
-- Signal builders
-- Transforms
+- [Signal builders](https://github.com/ar1st0crat/NWaves/wiki/Signal-builders)
+- [Transforms](https://github.com/ar1st0crat/NWaves/wiki/Transforms)
 - Filters
 - Operations
 - Feature extractors
