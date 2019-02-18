@@ -73,18 +73,23 @@ Fft.Shift(array);
 #### Short-Time Fourier Transform:
 
 ```C#
-var stft = new Stft(1024, 512, WindowTypes.Hamming);
+var stft = new Stft(800, 512, WindowTypes.Hamming, 1024);
 var timefreq = stft.Direct(signal);
 var reconstructed = stft.Inverse(timefreq);
-
-var spectrogram = stft.Spectrogram(signal);
 ```
 
 The first parameter in the constructor is the window size (it may be less than FFT size and doesn't have to be a power of 2). The second parameter is the hop size. The third parameter is the type of a window function. The fourth parameter is the size of FFT that is calculated by default as the nearest power of 2 to window size.
 
+The result of direct STFT has type ```List<Tuple<float[], float[]>>```, i.e. collection of spectra. Each spectrum is represented with two arrays containing real and imaginary parts of spectral components. This collection contains all necessary data for inverse STFT. Often this information is redundant, and we need to evaluate only the so called *spectrogram* of a signal which is essentially a sequence of power spectra. In this case we'd use the ```Spectrogram``` method that returns simply the ```List<float[]>```:
+
+```C#
+var stft = new Stft(512, 256);
+var spectrogram = stft.Spectrogram(signal);
+```
+
 #### Window functions
 
-There are 13 windowing functions in NWaves:
+13 well-known windowing functions are implemented in NWaves:
 
 - Rectangular
 - Triangular
@@ -100,9 +105,60 @@ There are 13 windowing functions in NWaves:
 - Flat-top
 - Liftering
 
+Window samples can be generated one of two ways:
+
+```C#
+// 1)
+var blackmanWindow = Window.Blackman(512);
+
+// 2)
+var hannWindow = Window.OfType(WindowTypes.Hann, 512);
+```
+
+```WindowTypes``` is enum for window functions. Many algorithms in NWaves can accept parameters of this type.
+
+All windows require ```length``` parameter, and some of them have additional parameters:
+
+```C#
+var kaiserWindow1 = Window.Kaiser(512);           // by default, alpha = 12
+var kaiserWindow2 = Window.Kaiser(512, alpha: 9);
+var kaiserWindow3 = Window.OfType(WindowTypes.Kaiser, 512, 15);
+
+var kbdWindow1 = Window.Kbd(512);                 // by default, alpha = 4
+var kbdWindow2 = Window.Kbd(512, alpha: 9);
+var kbdWindow3 = Window.OfType(WindowTypes.Kbd, 512, 15);
+
+var sineWindow1 = Window.PowerOfSine(512);        // by default, alpha = 1.5
+var sineWindow2 = Window.PowerOfSine(512, alpha: 0.5);
+var sineWindow3 = Window.OfType(WindowTypes.PowerOfSine, 512, 2);
+
+var lifterWindow1 = Window.Liftering(512);        // by default, l = 22
+var lifterWindow2 = Window.Liftering(512, l: 16);
+var lifterWindow3 = Window.OfType(WindowTypes.Liftering, 512, 28);
+```
+
+There are several extension methods for applying windows:
+
+```C#
+var signal = new DiscreteSignal(8000, 128, 1f);
+var samples = new float[128];
+
+var window = Window.Blackman(128);
+
+signal.ApplyWindow(window);    // 1) window samples are pre-computed
+samples.ApplyWindow(samples);  // 2) window samples are pre-computed
+
+signal.ApplyWindow(WindowTypes.Blackman);   // 3) window samples will be created each time
+samples.ApplyWindow(WindowTypes.Blackman);  // 4) window samples will be created each time
+
+```
+
 #### DCT transformers:
 
 ```C#
+var input = new float[20];  // fill it with values
+var output = new float[12];
+
 var dct1 = new Dct1(20, 12);  // type I
 dct1.Direct(input, output);
 dct1.Inverse(output, input);
@@ -128,7 +184,10 @@ dct4.Inverse(output, input);
 ```C#
 var ct = new CepstralTransform(20, fftSize: 512);
 var cepstrum = ct.Direct(signal);
+var powerCepstrum = ct.Direct(signal, power: true);
 ```
+
+The first parameter in the constructor of ```CepstralTransform``` is the number of cepstral coefficients. The second parameter is the size of FFT that will be used to compute cepstrum.
 
 Cepstrum is calculated according to formula:
 
@@ -194,15 +253,20 @@ ct.Direct(signal[5000, 5512].Samples, cepstrum)
 Hence, the following code is the best for spectral analysis and widely used in many parts of NWaves library:
 
 ```C#
+// for extension method FastCopyTo() 
+using NWaves.Utils;
+
 var fft = new Fft(512);
 var window = Window.Blackman(512);
 var spectrum = new float[512];
+var block = new float[512];
 
 // loop:
 
 for (var pos = 0; pos + fftSize < signal.Length; pos += hopSize)
 {
-    var block = signal[pos, pos + fftSize].Samples;
+    // copy 512 samples to 'block' starting from index 'pos'
+    signal.Samples.FastCopyTo(block, 512, pos);
 
     block.ApplyWindow(window);
 
