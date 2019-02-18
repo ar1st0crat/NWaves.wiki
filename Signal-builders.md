@@ -106,6 +106,7 @@ At the moment, there are 14 ready-to-use signal builders in NWaves.
 | *SincBuilder*         | "min", "low", "lo"  | "max", "high", "hi" | "frequency", "freq"    |                      |
 | *ChirpBuilder*        | "frequency", "freq" | "min", "low", "lo"  | "f0", "freq0", "start" | "f1", "freq1", "end" |
 
+For example, the cell "min", "low", "lo" means that the corresponding signal builder will recognize all these three keywords as the minimum amplitude value for a signal to be generated.
 
 ## How to write your own signal builder
 
@@ -162,8 +163,8 @@ Example:
         public override float NextSample()
         {
             var val = _rand.NextDouble();
-            if (val >= _max) return _max;
-            if (val <= _min) return _min
+            if (val >= _max) return (float)_max;
+            if (val <= _min) return (float)_min;
             return (float)val;
         }
 
