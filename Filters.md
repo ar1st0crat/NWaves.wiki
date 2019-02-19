@@ -70,7 +70,7 @@ Transfer function is the representaion of an LTI filter in z-domain, whereas dif
 
 Difference equations look like this:
 
-![img](http://latex.codecogs.com/svg.latex?y%5Bn%5D%3D%5Csum_%7Bk%3D0%7D%5E%7BN-1%7Db%5Bk%5Dx%5Bn-k%5D-%5Csum_%7Bm%3D1%7D%5E%7BM-1%7Da%5Bm%5Dx%5Bn-m%5D)
+![img](http://latex.codecogs.com/svg.latex?y%5Bn%5D%3D%5Csum_%7Bk%3D0%7D%5E%7BN-1%7Db%5Bk%5Dx%5Bn-k%5D-%5Csum_%7Bm%3D1%7D%5E%7BM-1%7Da%5Bm%5Dy%5Bn-m%5D)
 
 Coefficients *b[k]* define the non-recursive part of the filter and *a[m]* are recursive coefficients.
 
