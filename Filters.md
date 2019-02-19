@@ -1,24 +1,25 @@
 Contents:
 
-1) General notes
-2) Filter design and analysis
-   1) Transfer function and difference equation
-   2) Design lowpass, highpass, bandpass, bandreject filters
-   3) Combining filters
-3) Filtering
-4) IIR filters
-   1) One pole filters
-   2) BiQuad filters
-   3) Comb feedback filter
-   4) Butterworth filter
-   5) RASTA filter
-5) FIR filters
-   1) Moving average filter
-   2) Comb feedforward filter
-   3) Pre-emphasis filter
-6) Miscellaneous
-   1) median filter
-   2) wiener filter
+1) [General notes](#general-notes)
+2) [Filter design and analysis](#filter-design-and-analysis)
+   1) [Transfer function and difference equation](#transfer-function-and-difference-equation)
+   2) [Design lowpass, highpass, bandpass, bandreject filters](#design-highpass-bandpass-bandreject-filters)
+   3) [Combining filters](#combining-filters)
+3) [Filtering](#filtering)
+4) [IIR filters](#iir-filters)
+   1) [One pole filters](#one-pole-filters)
+   2) [BiQuad filters](#biquad-filters)
+   3) [Feedback comb filter](#feedback-comb-filter)
+   4) [Butterworth filter](#butterworth-filter)
+   5) [DC removal filter](#dc-removal-filter)
+   6) [RASTA filter](#rasta-filter)
+5) [FIR filters](#fir-filters)
+   1) [Moving average filter](#moving-average-filter)
+   2) [Feedforward comb filter](#feedforward-comb-filter)
+   3) [Pre-emphasis filter](#pre-emphasis-filter)
+6) [Miscellaneous](#miscellaneous)
+   1) [Median filter](#median-filter)
+   2) [Wiener filter](#wiener-filter)
 
 ***
 
@@ -352,7 +353,7 @@ Transfer function:
 
 ![img](http://latex.codecogs.com/svg.latex?H%28z%29%3D%5Cfrac%7Bb_0%7D%7B1%2Ba_1z%5E%7B-1%7D%7D)
 
-The coefficients are calculated autoomatically based on the given cutoff frequency:
+The coefficients are calculated automatically based on the given cutoff frequency:
 
 ```C#
 var hpFilter = new OnePole.HighPassFilter(0.2f);
@@ -385,6 +386,8 @@ Also, we can change filter coefficients without re-creating the filter itself (t
     filter.Change(newFrequency);
 }
 ```
+
+One particular example of one pole IIR filter is *de-emphasis filter*, where ```a1``` coefficient is usually set to some value in range [-0.97, -0.9].
 
 #### BiQuad filters
 
@@ -430,11 +433,70 @@ Like one-pole filters, BiQuad filters have ```Change()``` and ```MakeTf()``` met
 ```C#
 //while (new sample is available)
 {
-    filter.Process(sample);
+    peakFilter.Process(sample);
 
     // let's say, if user changed frequency and gain sliders positions
     peakFilter.Change(newFrequency, gain: newGain);
 }
+```
+
+#### Feedback comb filter
+
+Difference equation:
+
+![img](http://latex.codecogs.com/svg.latex?y%5Bn%5D%3Db_0x%5Bn%5D-a_my%5Bn-m%5D)
+
+Transfer function:
+
+![img](http://latex.codecogs.com/svg.latex?H%28z%29%3D%5Cfrac%7Bb_0%7D%7B1%2Ba_mz%5E%7B-m%7D%7D)
+
+```C#
+var combFilter = new CombFeedbackFilter(25, 1, 0.5);
+//var combFilter = new CombFeedbackFilter(m: 25, b0: 1, am: 0.5);
+
+
+// it also can change its coefficients online:
+
+//while (new sample is available)
+{
+    combFilter.Process(sample);
+
+    // let's say, if user changed coefficients
+    combFilter.Change(newB0, newAm);
+}
+```
+
+#### Butterworth filter
+
+Butterworth LP filter coefficients are calculated automatically from order and cutoff frequency:
+
+```C#
+var butterworth = new ButterworthFilter(0.2, 7);
+//var butterworth = new ButterworthFilter(freq: 0.2, order: 7);
+```
+
+#### DC removal filter
+
+Transfer function:
+
+![img](http://latex.codecogs.com/svg.latex?H%28z%29%3D%5Cfrac%7B1-z%5E%7B-1%7D%7D%7B1-rz%5E%7B-1%7D%7D).
+
+*r* is the parameter of filter (usually in range [0.9, 1]):
+
+```C#
+var dcrem = new DcRemovalFilter(0.99);
+```
+
+#### RASTA filter
+
+RASTA filter is the filter developed in speech processing.
+
+Transfer function:
+
+![img](http://latex.codecogs.com/svg.latex?H%28z%29%3D%5Cfrac%7B0.2%2B0.1z%5E%7B-1%7D-0.1z%5E%7B-3%7D-0.2z%5E%7B-4%7D%7D%7B1-0.98z%5E%7B-1%7D%7D)
+
+```C#
+var rasta = new RastaFilter();
 ```
 
 ### FIR filters
@@ -461,19 +523,80 @@ using (var stream = new FileStream("new_kernel.csv", FileMode.Create))
 }
 ```
 
-Secondly, FIR filters can be converted to IIR (with denominator {1}):
+Secondly, FIR filters can be converted to IIR (with TF denominator {1}):
 
 ```C#
 var iir = fir.AsIir();
 ```
 
-#### Moving average FIR filter
+#### Moving average filter
+
+Moving average filter of length N is very simple:
+
+![img](http://latex.codecogs.com/svg.latex?y%5Bn%5D%3D%5Cfrac%7B1%7D%7BN%7Dx%5Bn%5D%2B%5Cfrac%7B1%7D%7BN%7Dx%5Bn-1%5D...%2B%5Cfrac%7B1%7D%7BN%7Dx%5Bn-%28N-1%29%5D%0D%0A)
+
+Size N must be odd number.
 
 ```C#
 var maFilter = new MovingAverageFilter(7);
 var smoothedSignal = maFilter.ApplyTo(signal);
 ```
 
-### Non-linear filters
+For longer kernel lengths the formula above can be replaced with more efficient equation, since new sample can be recursively calculated from previous samples:
 
-median filter
+![img](http://latex.codecogs.com/svg.latex?y%5Bn%5D%3D%5Cfrac%7B1%7D%7BN%7Dx%5Bn%5D-%5Cfrac%7B1%7D%7BN%7Dx%5Bn-%28N-1%29%5D%2By%5Bn-1%5D)
+
+This equation is implemented in class ```MovingAverageRecursiveFilter```:
+
+```C#
+var maFilter = new MovingAverageRecursiveFilter(11);
+var smoothedSignal = maFilter.ApplyTo(signal);
+```
+
+#### Feedforward comb filter
+
+Difference equation:
+
+![img](http://latex.codecogs.com/svg.latex?y%5Bn%5D%3Db_0x%5Bn%5D+b_mx%5Bn-m%5D)
+
+Transfer function:
+
+![img](http://latex.codecogs.com/svg.latex?H%28z%29%3Db_0%2Bb_mz%5E%7B-m%7D)
+
+```C#
+var combFilter = new CombFeedforwardFilter(25, 1, -0.5);
+//var combFilter = new CombFeedforwardFilter(m: 25, b0: 1, bm: -0.5);
+
+
+// it can change its coefficients online:
+
+//while (new sample is available)
+{
+    combFilter.Process(sample);
+
+    // let's say, if user changed coefficients
+    combFilter.Change(newB0, newBm);
+}
+```
+
+#### Pre-emphasis filter
+
+It's a very simple filter widely used in speech processing:
+
+![img](http://latex.codecogs.com/svg.latex?y%5Bn%5D%3Dx%5Bn%5D%2Bb_1x%5Bn-1%5D)
+
+```C#
+var filter = new PreEmphasisFilter(0.97);
+
+// note the sign is different! the kernel will be: {1, -0.97}
+```
+
+### Miscellaneous
+
+#### Median filter
+
+Identical to ```scipy.signal.medfilt()```.
+
+#### Wiener filter
+
+Actually, not an adaptive Wiener filter. Implementation is identical to ```scipy.signal.wiener()```.
