@@ -544,7 +544,7 @@ var smoothedSignal = maFilter.ApplyTo(signal);
 
 For longer kernel lengths the formula above can be replaced with more efficient equation, since new sample can be recursively calculated from previous samples:
 
-![img](http://latex.codecogs.com/svg.latex?y%5Bn%5D%3D%5Cfrac%7B1%7D%7BN%7Dx%5Bn%5D-%5Cfrac%7B1%7D%7BN%7Dx%5Bn-%28N-1%29%5D%2By%5Bn-1%5D)
+![img](http://latex.codecogs.com/svg.latex?y%5Bn%5D%3D%5Cfrac%7B1%7D%7BN%7Dx%5Bn%5D-%5Cfrac%7B1%7D%7BN%7Dx%5Bn-N%5D%2By%5Bn-1%5D)
 
 This equation is implemented in class ```MovingAverageRecursiveFilter```:
 
