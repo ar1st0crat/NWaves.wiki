@@ -4,7 +4,8 @@ Welcome to the NWaves wiki!
 - [Input/output, playback and recording](https://github.com/ar1st0crat/NWaves/wiki/Input-output,-playback-and-recording)
 - [Signal builders](https://github.com/ar1st0crat/NWaves/wiki/Signal-builders)
 - [Transforms](https://github.com/ar1st0crat/NWaves/wiki/Transforms)
-- Filters
+- [Filters](https://github.com/ar1st0crat/NWaves/wiki/Filters)
+- Filter banks
 - Operations
 - Feature extractors
 - Audio effects
