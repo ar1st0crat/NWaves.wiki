@@ -5,8 +5,8 @@ Welcome to the NWaves wiki!
 - [Signal builders](https://github.com/ar1st0crat/NWaves/wiki/Signal-builders)
 - [Transforms](https://github.com/ar1st0crat/NWaves/wiki/Transforms)
 - [Filters](https://github.com/ar1st0crat/NWaves/wiki/Filters)
-- Filter banks
-- Operations
+- [Filter banks](https://github.com/ar1st0crat/NWaves/wiki/Filter-banks)
+- [Operations](https://github.com/ar1st0crat/NWaves/wiki/Operations)
 - Feature extractors
 - Audio effects
 - Utils
