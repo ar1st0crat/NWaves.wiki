@@ -92,12 +92,12 @@ Filterbanks.Apply(filterbank, spectrum, bandEnergies);
 ```ApplyAndLog()``` is very similar method, except that for each total energy it calculates log10(energy):
 
 ```C#
-Filterbanks.ApplyAndLog(filterbank, spectrum, filteredSpectrum);
+Filterbanks.ApplyAndLog(filterbank, spectrum, bandEnergies);
 ```
 
 This method is used in MFCC-like feature extractors.
 
-Finally, there's overloaded method ```Apply()``` for spectrograms (collections of spectra). Spectrogram is of type ```IList<float[]>```.
+Finally, there's overloaded method ```Apply()``` for spectrograms (collections of spectra). Spectrogram is of any type ```IList<float[]>```.
 
 ```C#
 var bandSpectrogram = Filterbanks.Apply(filterbank, spectrum, spectrogram);
