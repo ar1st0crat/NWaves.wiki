@@ -33,7 +33,7 @@ var updown = Operation.ResampleUpDown(signal, 3, 2);
 
 // tsm
 
-var stretched = Operation.TimeStretch(signal, 0.75, TsmAlgorithm.PhaseVocoderPhaseLocking);
+var stretch = Operation.TimeStretch(signal, 0.7, TsmAlgorithm.PhaseVocoderPhaseLocking);
 var cool = Operation.TimeStretch(signal, 16, TsmAlgorithm.PaulStretch);
 
 // envelope following
@@ -47,12 +47,12 @@ var fullRect = Operation.FullRectify(signal);
 
 // spectral subtraction
 
-var clean = Operation.SpectralSubtract(signal, noise, );
+var clean = Operation.SpectralSubtract(signal, noise);
 ```
 
 All of the above-mentioned functions are non-mutating and create new output signal for each input. These functions are OK for one-time call. For repeated operations it's usually better to call methods of special stateful classes responsible for each particular operation. Besides, there are some additional parameters that can be tweaked in methods (they weren't specified in the code above).
 
-#### Convolver
+### Convolver
 
 ```Convolver``` class provides overloaded methods for carrying out fast convolution and cross-correlation via FFT. It works with its own internal buffers everytime its methods are called. Hence, this class should be used when processing signal sequentially, block after block.
 
@@ -90,7 +90,7 @@ Remember, theoretical length of convolution/cross-correlation signal is ```input
 
 ```ComplexConvolver``` is similar class that convolves signals of type ```ComplexDiscreteSignal```.
 
-#### BlockConvolver
+### BlockConvolver
 
 Two well-known techniques of block convolution are implemented:
 
@@ -131,7 +131,7 @@ var blockConvolver = OlsBlockConvolver.FromFilter(filter, 16384);
 }
 ```
 
-Note that the output will always be "late" by ```FftSize-KernelSize+1``` samples. The property ```(Ola|Ols)BlockConvoler.HopSize``` returns this value. So you might want to process first ```HopSize``` samples without storing the result anywhere (the samples will just get into delay line). For example, this is how offline method ```ApplyTo()``` is implemented for block convolvers:
+Note that the output will always be "late" by ```FftSize - KernelSize + 1``` samples. The property ```(Ola|Ols)BlockConvoler.HopSize``` returns this value. So you might want to process first ```HopSize - 1``` samples without storing the result anywhere (the samples will just get into delay line). For example, this is how offline method ```ApplyTo()``` is implemented for block convolvers:
 
 ```C#
 var firstCount = Math.Min(HopSize - 1, signal.Length);
@@ -160,7 +160,7 @@ for (i = 0; i < lastCount; i++, j++)    // get last 'late' samples
 
 See also OnlineDemoForm code.
 
-#### Resampler
+### Resampler
 
 ```Resampler``` class provides methods for simple decimation, interpolation, up-down resampling (for small factors) and band-limited resampling:
 
@@ -182,13 +182,13 @@ All methods use anti-aliasing low-pass filtering under the hood. By default, the
 
 ```C#
 var lpFilter = DesignFilter.FirLp(301, 0.5f / 2);
-var resampled = resampler.Decimate(lpFilter, 2);
+var resampled = resampler.Decimate(signal, 2, lpFilter);
 
 var fasterFilter = DesignFilter.FirLp(51, 0.5f / 3);
 resampled = resampler.Interpolate(signal, 3, fasterFilter);
 ```
 
-#### EnvelopeFollower
+### EnvelopeFollower
 
 ```EnvelopeFollower``` class implements ```IOnlineFilter``` interface. It's used, for instance, in AutoWah audio effect.
 
@@ -208,14 +208,36 @@ envelope.Reset();
 
 In principle, envelope detection could also be achieved with simple low-pass filtering, but ```EnvelopeFollower``` usually gives better results.
 
-#### TSM (time scale modification)
+### TSM (time scale modification)
 
-- WSOLA
+Four well-known TSM algorithms are implemented. Each one is reflected in ```TsmAlgorithm``` enum:
+
 - Phase vocoder
 - Phase vocoder with identity phase locking
+- WSOLA (waveform similarity overlap-add)
 - Paul stretch algorithm
 
-#### SpectralSubtractor
+In general, phase vocoder with phase locking (PVIPL) produces best results. Wsola is good for speech signals, and is used by default in time-stretching operations (perhaps, unreasonable choice, since PVIPL works better). PaulStretch is different: it produces interesting sounds for large stretch factors (10 and more).
+
+Each algorithm is coded in separate class implementing ```IFilter``` interface.
+
+```C#
+var wsola = new Wsola(0.75, windowSize, hopSize, maxDelta);
+wsola = new Wsola(0.75); // parameters will be estimated automatically
+
+var pvipl = new PhaseVocoderPhaseLocking(0.75, hopSize, fftSize);
+var pv = new PhaseVocoder(1.25, hopSize, fftSize);
+var paulStretch = new PaulStretch(16, hopSize, fftSize);
+
+var output1 = wsola.ApplyTo(signal);
+var output2 = pv.ApplyTo(signal);
+var output3 = pvipl.ApplyTo(signal);
+var output4 = paulStretch.ApplyTo(signal);
+```
+
+Parameters ```fftSize``` and ```hopSize``` can be tweaked. But general recommendation is to set relatively small hop length (corresponding to about 8-15ms), while size of FFT must be at least 6-7 times longer (and power of 2). For example, in case of signals sampled at 16kHz parameters fftSize=1024, hopSize=128 are OK (the computations will take longer time, though. Bigger hop length will lead to faster processing and poorer results).
+
+### SpectralSubtractor
 
 ```SpectralSubtractor``` class performs spectral subtraction according to 
 
@@ -235,9 +257,24 @@ subtractor.EstimateNoise(newNoise);
 clean = subtractor.ApplyTo(noisySignal);
 ```
 
-#### Modulator
+### Modulator
 
 - Amplitude modulation / demodulation
 - Frequency modulation / demodulation
-- Frequency linear modulation
+- Linear frequency modulation
+- Sinusoidal frequency modulation
 - Phase modulation
+
+```C#
+var modulator = new Modulator();
+
+var ring = modulator.Ring(carrier, modulatorSignal);
+
+var modAmp = modulator.Amplitude(carrier, 20/*Hz*/, 0.5f);
+var demodAmp = modulator.DemodulateAmplitude(modAmp);
+
+var modFreq = modulator.Frequency(baseband, carrierAmplitude: 1, carrierFrequency: 16000/*Hz*/, deviation: 0.1f);
+var demodFreq = modulator.DemodulateFrequency(modFreq);
+
+var modPhase = modulator.Phase(baseband, 1, 16000/*Hz*/, deviation: 0.1f);
+```
