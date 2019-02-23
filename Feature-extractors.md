@@ -76,7 +76,7 @@ var max = stats["max"];
 var avg = stats["mean"];
 ```
 
-Feature extractors can be parallelizable, i.e. they can create their internal clones which will simultaneously process different parts of signal. In this case property ```IsParallelizable``` will return true. All available extractors in NWaves are parallelizable, except ```PnccExtractor```. For example, ```LPCExtractor```:
+Feature extractors can be parallelizable, i.e. they can create their internal clones which will simultaneously process different parts of signal. In this case property ```IsParallelizable``` will return true. All available extractors in NWaves are parallelizable, except ```PnccExtractor```. For example:
 
 ```C#
 var lpcExtractor = new LpcExtractor(signal.SamplingRate, 16, 0.032, 0.015);
@@ -265,6 +265,7 @@ Recognized keywords are:
 - Spectral Flatness: "sfm", "flatness"
 - Spectral Noiseness: "sn", "noiseness"
 - Spectral Rolloff: "rolloff"
+- Spectral Crest: "crest"
 - Spectral Entropy: "ent", "entropy"
 - Spectral Decrease: "sd", "decrease"
 - Spectral Contrast in band 1,2,...: "c1", "c2", ...
@@ -389,7 +390,7 @@ var vectors = extractor.ComputeFrom(signal);
 
 #### Pitch extractor
 
-There's also ```PitchExtractor``` class inherited from ```FeatureExtractor```. Currently, it's based only on auto-correlation technique (since it's the most universal and simply works more or less well). Each feature vector in the list contains one component: "pitch".
+There's also ```PitchExtractor``` class inherited from ```FeatureExtractor``` (however, it's created inside ```NWaves.Features``` namespace). Currently, it's based only on auto-correlation technique (since this method is universal and simply works more or less well). Each feature vector in the list contains one component: "pitch".
 
 ```C#
 var sr = signal.SamplingRate;
@@ -410,20 +411,95 @@ var pitches = extractor.ComputeFrom(signal);
 
 ### MPEG-7 feature extractor
 
+```Mpeg7SpectralFeaturesExtractor``` follows MPEG-7 recommendations to evaluate the following features:
+
+- Spectral features (MPEG-7)
 - Harmonic features
 - Perceptual features
 
+It's a flexible extractor that allows varying almost everything. The difference between ```Mpeg7SpectralFeaturesExtractor``` and ```SpectralFeaturesExtractor``` is that former calculates spectral features from total energy in frequency **bands** while latter analyzes signal energy at particular frequencies (spectral bins). Also, optionally it allows computing harmonic features in addition to spectral features.
+
+Hence, constructors of these two classes are basically the same, except that MPEG-7 extractor accepts array of frequency bands ```Tuple<double, double, double>[]``` instead of array of frequencies.
+
+Recognized keywords for spectral and perceptual features are:
+
+- Spectral Centroid: "sc", "centroid"
+- Spectral Spread: "ss", "spread"
+- Spectral Flatness: "sfm", "flatness"
+- Spectral Noiseness: "sn", "noiseness"
+- Spectral Rolloff: "rolloff"
+- Spectral Crest: "crest"
+- Spectral Entropy: "ent", "entropy"
+- Spectral Decrease: "sd", "decrease"
+- Perceptual Loudness: "loudness"
+- Perceptual Sharpness: "sharpness"
+
+Recognized keywords for harmonic features are:
+
+- Harmonic centroid: "hc", "hcentroid"
+- Harmonic Spread: "hs", "hspread"
+- Inharmonicity: "inh", "inharmonicity"
+- Odd-to-Even Ratio: "oer", "oddevenratio"
+- Tristimulus1: "t1"
+- Tristimulus2: "t2"
+- Tristimulus3: "t3"
+
+Harmonic features can be calculated separately, using the corresponding methods of static class ```Harmonic```.
+
+Harmonic features rely on *pitch* and *harmonic peaks* of the spectrum. Pitch track (```float[]``` array of pitches) can be precomputed by ```PitchExtractor```. In this case you can call method ```extractor.SetPitchTrack(pitchTrack)``` so that extractor will use these pre-computed values at each processing step. The second option is to calculate pitch at each step in MPEG-7 extractor itself. By default, simplest and fastest method ```Pitch.FromSpectralPeaks()``` is used for pitch evaluation. But you can set your own pitch estimating function.
+
+Also, the method for harmonic peaks detection must be set. It has quite long signature and by default, it simply calls static method ```Harmonic.Peaks(float[] spectrum, int[] peaks, float[] peakFrequencies, int samplingRate, float pitch = -1)```. And once again, you can set your own method that should fill arrays of peak indices and peak frequencies.
+
+Phew! That was not easy. Let's take a look at the example:
+
 ```C#
-var pitchExtractor = new PitchExtractor(signal.SamplingRate, 0.04, 0.015, high: 700/*Hz*/);
+var mpeg7Extractor = new Mpeg7SpectralFeaturesExtractor(sr, "all", 0.04, 0.015);
+mpeg7Extractor.IncludeHarmonicFeatures("all", 12, GetPitch, GetPeaks, 80, 500 /*Hz*/);
+
+// ...
+
+float GetPitch(float[] spectrum)
+{
+    return Pitch.FromHps(spectrum, signal.SamplingRate, 80, 600/*Hz*/);
+
+    // or any other user-defined algorithm
+}
+
+void GetPeaks(float[] spectrum, int[] peaks, float[] peakFrequencies, int samplingRate, float pitch = -1)
+{
+    if (pitch < 0)
+    {
+        pitch = GetPitch(spectrum);
+    }
+    // fill peaks array
+    // fill peakFrequencies array
+}
+```
+
+So, ```IncludeHarmonicFeatures()``` method allows setting functions for pitch and spectral peaks detection. The second parameter (in this case 12) is the number of harmonic peaks to evaluate.
+
+In the following example spectral and perceptual features are calculated in 12 mel frequency bands; harmonic features are included as well and calculated based on pitch values precomputed with ```PitchExtractor``` (so the things related to pitch estimation are much simpler in this case):
+
+```C#
+var sr = signal.SamplingRate;
+var fftSize = MathUtils.NextPowerOfTwo(0.04 * sr);
+
+// 12 overlapping mel bands in frequency range [0, 4200] Hz
+var melBands = FilterBanks.MelBands(12, fftSize, sr, 0, 4200, true);
+
+var pitchExtractor = new PitchExtractor(sr, 0.04, 0.015, high: 700/*Hz*/);
 var pitchTrack = pitchExtractor.ComputeFrom(signal)
                                .Select(p => p.Features[0])
                                .ToArray();
 
-var mpeg7Extractor = new Mpeg7SpectralFeaturesExtractor(signal.SamplingRate, "all", 0.04, 0.015);
+var mpeg7Extractor = new Mpeg7SpectralFeaturesExtractor(sr, "all", 0.04, 0.015, fftSize, melBands);
 mpeg7Extractor.IncludeHarmonicFeatures("all");
 mpeg7Extractor.SetPitchTrack(pitchTrack);
 
 var mpeg7Vectors = mpeg7Extractor.ParallelComputeFrom(signal);
+
+var harmonicFeatures = mpeg7Extractor.HarmonicSet;
+// ""hcentroid, hspread, inharmonicity, oer, t1+t2+t3";"
 ```
 
 ### MFCC/PNCC
