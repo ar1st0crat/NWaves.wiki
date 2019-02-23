@@ -318,7 +318,113 @@ Note. Spectral noiseness is unconventional parameter and is calculated as a rati
 
 ### Pitch
 
+There are several pitch detection (estimation) techniques. They broadly fall into two groups:
+
+- Time-domain techniques (auto-correlation, YIN, ZCR-based)
+- Frequency-domain techniques (Harmonic product/sum spectrum, cepstrum)
+
+Static class ```Pitch``` provides the following methods for pitch evaluation (estimation):
+
+- ```FromAutoCorrelation```
+- ```FromYin```
+- ```FromZeroCrossingsSchmitt```
+- ```FromSpectralPeaks```
+- ```FromHps```
+- ```FromHss```
+- ```FromCepstrum```
+
+All of these methods have the overloaded versions that accept either ```DiscreteSignal``` or ```float[]``` as the first parameter. In case of time-domain estimators ```float[]``` array represents array of signal samples, in case of frequency-domain estimators - spectrum array.
+
+All methods, except ```FromZeroCrossingsSchmitt```, accept the lower and upper frequency of the range where to find pitch (by default they are 80 and 400 Hz, respectively):
+
+```C#
+var pitch = Pitch.FromAutocorrelation(signal, start, end, 100, 500);
+```
+
+Method, based on the number of zero crossings and Schmitt trigger, is good for estimating pitch in periodic sounds (e.g. guitar string):
+
+```C#
+var pitch = Pitch.FromZeroCrossingsSchmitt(signal, start, end, -0.2f, 0.2f);
+```
+
+Last two optional parameters are optional thresholds for Schmitt trigger. You can try tweaking them or just don't set them - the thresholds will be estimated by default from the signal.
+
+YIN algorithm is implemented:
+
+> De Cheveigné, A., Kawahara, H. YIN, a fundamental frequency estimator for speech and music. The Journal of the Acoustical Society of America, 111(4). - 2002.
+
+```C#
+var pitch = Pitch.FromYin(signal, start, end, 80, 400, 0.2f);
+```
+
+Last parameter is YIN-specific "threshold for cumulative mean-difference function". By default it's 0.25f.
+
+The first frequency-domain-based method is ```FromSpectralPeaks```. It's very simple and surprisingly quite OK technique. It simply finds the position of the first peak (the value is peak if it's greater than two left and two right neighbors) in spectrum:
+
+```C#
+var pitch = Pitch.FromSpectralPeaks(spectrum, sr, 80, 500 /*Hz*/);
+pitch = Pitch.FromSpectralPeaks(signal, start, end, 80, 500 /*Hz*/);
+```
+
+The first overloaded method accepts spectrum array. The second version accepts the signal and (optionally) the size of FFT (since it will compute spectrum). If you're not sure ignore the fftSize parameter - the method will derive it automatically.
+
+The same goes for two similar methods: HArmonic Sum Spectrum (HSS) and Harmonic Product Spectrum (HPS):
+
+```C#
+var pitch = Pitch.FromHss(spectrum, sr, 80, 500 /*Hz*/);
+pitch = Pitch.FromHss(signal, start, end, 80, 500 /*Hz*/);
+
+pitch = Pitch.FromHps(spectrum, sr, 80, 500 /*Hz*/);
+pitch = Pitch.FromHps(signal, start, end, 80, 500 /*Hz*/);
+```
+
+Example of how we can add any of these methods to ```SpectralExtractor``` algorithms:
+
+```C#
+var extractor = new SpectralFeaturesExtractor(signal.SamplingRate, "sc", 0.045, 0.015);
+extractor.AddFeature("pitch_hss", (spectrum, fs) => { return Pitch.FromHss(spectrum, signal.SamplingRate, 80, 500); } );
+
+var vectors = extractor.ComputeFrom(signal);
+```
+
+#### Pitch extractor
+
+There's also ```PitchExtractor``` class inherited from ```FeatureExtractor```. Currently, it's based only on auto-correlation technique (since it's the most universal and simply works more or less well). Each feature vector in the list contains one component: "pitch".
+
+```C#
+var sr = signal.SamplingRate;
+var extractor = new PitchExtractor(sr, 0.04, 0.01/*sec*/, 80, 500/*Hz*/);
+var pitches = extractor.ComputeFrom(signal);
+```
+
+Two last parameters in the constructor are lower and upper frequency of the range where to find the pitch.
+
+If you need a pitch extractor based on other time-domain method (YIN or ZcrSchmitt) then ```TimeDomainFeatureExtractor``` class can be used. Likewise, if you need a pitch extractor based on a certain spectral method (HSS or HPS), then ```SpectralDomainFeatureExtractor``` can be used. Example:
+
+```C# 
+var extractor = new TimeDomainFeaturesExtractor(sr, "en", 0.0256, 0.010);
+extractor.AddFeature("yin", (s, start, end) => { return Pitch.FromYin(s, start, end, 80, 500); });
+
+var pitches = extractor.ComputeFrom(signal);
+```
+
 ### MPEG-7 feature extractor
+
+- Harmonic features
+- Perceptual features
+
+```C#
+var pitchExtractor = new PitchExtractor(signal.SamplingRate, 0.04, 0.015, high: 700/*Hz*/);
+var pitchTrack = pitchExtractor.ComputeFrom(signal)
+                               .Select(p => p.Features[0])
+                               .ToArray();
+
+var mpeg7Extractor = new Mpeg7SpectralFeaturesExtractor(signal.SamplingRate, "all", 0.04, 0.015);
+mpeg7Extractor.IncludeHarmonicFeatures("all");
+mpeg7Extractor.SetPitchTrack(pitchTrack);
+
+var mpeg7Vectors = mpeg7Extractor.ParallelComputeFrom(signal);
+```
 
 ### MFCC/PNCC
 
