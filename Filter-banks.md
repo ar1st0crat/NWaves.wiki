@@ -15,7 +15,7 @@ Assumed size of FFT and sampling rate must be given (since methods need to know 
 Example:
 
 ```C#
-// 12 overlapping mel bands in frequency range [0, 4200] Hz
+// 12 overlapping mel bands in frequency range [0, 4000] Hz
 var melBands = FilterBanks.MelBands(12, fftSize, sampRate, 0, 4000, true);
 
 // 16 non-overlapping bark bands in frequency range [200, 4200] Hz
