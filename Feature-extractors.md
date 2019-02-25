@@ -620,12 +620,12 @@ If neither filterbank, nor featuregram are specified then the filterbank is gene
 
 ### Creating your own feature extractor
 
-In order to create new feature extractor the following 
+In order to create new feature extractor, the following steps should be taken:
 
-- inherit from ```FeatureExtractor``` base class
-- in constructor call base constructor with parameters ```samplingRate```, ```frameDuration``` and ```hopDuration```
-- override ```ComputeFrom()``` method and properties ```FeatureDescriptions```, ```FeatureCount```
-- if the feature extractor can be parallelizable, then override ```IsParallelizable``` property and ```ParallelCopy``` virtual method. 
+- Craete new class and inherit it from ```FeatureExtractor``` base class
+- In constructor call base constructor with parameters ```samplingRate```, ```frameDuration``` and ```hopDuration```
+- Override ```ComputeFrom()``` method, properties ```FeatureDescriptions``` and ```FeatureCount```
+- If the feature extractor can be parallelized, then override ```IsParallelizable``` property (set to true) and ```ParallelCopy``` virtual method. ```ParallelCopy``` must return the clone of current extractor object (with full set of identical parameters) for parallel computations.
 
 Let's write new extractor that computes two values in each frame: maximum and minimum absolute differences between two neighbouring samples.
 
@@ -634,19 +634,50 @@ public class DeltaStatsExtractor : FeatureExtractor
 {
     public override int FeatureCount => 2;
 
-    public List<string> FeatureDescriptions => new List<string> { "minDelta", "maxDelta" };
+    public override List<string> FeatureDescriptions => new List<string> { "minDelta", "maxDelta" };
 
     public DeltaStatsExtractor(int samplingRate, double frameDuration, double hopDuration)
         : base(samplingRate, frameDuration, hopDuration)
     {
     }
 
-    public override bool IsParallelizable() => true;
-
-
     public override List<FeatureVector> ComputeFrom(float[] samples, int startSample, int endSample)
     {
-        
+        var featureVectors = new List<FeatureVector>();
+
+        // feature calculation main loop:
+
+        var i = startSample;
+        while (i + FrameSize < endSample)
+        {
+            var minDelta = Math.Abs(samples[i + 1] - samples[i]);
+            var maxDelta = minDelta;
+
+            for (var k = i + 1; k < i + FrameSize - 1; k++)
+            {
+                var delta = Math.Abs(samples[k + 1] - samples[k]);
+
+                if (delta < minDelta) minDelta = delta;
+                if (delta > maxDelta) maxDelta = delta;
+            }
+
+            // add new vector to output sequence
+
+            featureVectors.Add(new FeatureVector
+            {
+                Features = new[] { minDelta, maxDelta },
+                TimePosition = (double) i / SamplingRate
+            });
+
+            i += HopSize;
+        }
+
+        return featureVectors;
     }
+
+    public override bool IsParallelizable() => true;
+
+    public override FeatureExtractor ParallelCopy() =>
+              new DeltaStatsExtractor(SamplingRate, FrameDuration, HopDuration);
 }
 ```
