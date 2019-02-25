@@ -93,10 +93,10 @@ IIR and FIR filters have their own classes in NWaves - ```IirFilter``` and ```Fi
 ```C#
 // y[n] = x[n] - 0.2x[n - 1] + 0.6y[n - 1] - 0.8y[n - 2]
 
-var iir = new IirFilter(new[] { 1, -0.2 }, new [] { 1, 0.8 });
+var iir = new IirFilter(new[] { 1, -0.2 }, new [] { 1, -0.6, 0.8 });
 
 var b = iir.B;             // { 1, -0.2 }
-var a = iir.A;             // { 1,  0.8 }
+var a = iir.A;             // { 1, -0.6, 0.8 }
 
 
 // y[n] = x[n] - 0.2x[n - 1] + 0.6x[n - 2]
