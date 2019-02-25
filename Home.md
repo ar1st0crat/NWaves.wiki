@@ -9,5 +9,5 @@ Welcome to the NWaves wiki!
 - [Operations](https://github.com/ar1st0crat/NWaves/wiki/Operations)
 - [Audio effects](https://github.com/ar1st0crat/NWaves/wiki/Audioeffects)
 - [Feature extractors](https://github.com/ar1st0crat/NWaves/wiki/Feature-extractors)
-- Utils
-- Tips & advice
+- [Utils](https://github.com/ar1st0crat/NWaves/wiki/utils)
+- [Tips & advice](https://github.com/ar1st0crat/NWaves/wiki/tips)
