@@ -619,3 +619,34 @@ var extractor = new AmsExtractor(signal.SamplingRate, frameSize, hopSize, 64, 16
 If neither filterbank, nor featuregram are specified then the filterbank is generated automatically in ```AmsExtractor``` as 12 overlapping mel-bands covering frequency range from 100 to 3200 Hz.
 
 ### Creating your own feature extractor
+
+In order to create new feature extractor the following 
+
+- inherit from ```FeatureExtractor``` base class
+- in constructor call base constructor with parameters ```samplingRate```, ```frameDuration``` and ```hopDuration```
+- override ```ComputeFrom()``` method and properties ```FeatureDescriptions```, ```FeatureCount```
+- if the feature extractor can be parallelizable, then override ```IsParallelizable``` property and ```ParallelCopy``` virtual method. 
+
+Let's write new extractor that computes two values in each frame: maximum and minimum absolute differences between two neighbouring samples.
+
+```C#
+public class DeltaStatsExtractor : FeatureExtractor
+{
+    public override int FeatureCount => 2;
+
+    public List<string> FeatureDescriptions => new List<string> { "minDelta", "maxDelta" };
+
+    public DeltaStatsExtractor(int samplingRate, double frameDuration, double hopDuration)
+        : base(samplingRate, frameDuration, hopDuration)
+    {
+    }
+
+    public override bool IsParallelizable() => true;
+
+
+    public override List<FeatureVector> ComputeFrom(float[] samples, int startSample, int endSample)
+    {
+        
+    }
+}
+```
