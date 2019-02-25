@@ -1,5 +1,3 @@
-(...under construction...)
-
 1) [Feature extractors](#feature-extractors)
 2) [Post-processing](#post-processing)
 3) [Serialization](#serialization)
@@ -360,7 +358,7 @@ var pitch = Pitch.FromYin(signal, start, end, 80, 400, 0.2f);
 
 Last parameter is YIN-specific "threshold for cumulative mean-difference function". By default it's 0.25f.
 
-The first frequency-domain-based method is ```FromSpectralPeaks```. It's very simple and surprisingly quite OK technique. It simply finds the position of the first peak (the value is peak if it's greater than two left and two right neighbors) in spectrum:
+The first frequency-domain-based method is ```FromSpectralPeaks```. It's very simple and surprisingly quite OK technique. It simply finds the position of the first peak (the value is peak if it's greater than two left and two right neighbours) in spectrum:
 
 ```C#
 var pitch = Pitch.FromSpectralPeaks(spectrum, sr, 80, 500 /*Hz*/);
@@ -622,12 +620,12 @@ If neither filterbank, nor featuregram are specified then the filterbank is gene
 
 In order to create new feature extractor, the following steps should be taken:
 
-- Craete new class and inherit it from ```FeatureExtractor``` base class
-- In constructor call base constructor with parameters ```samplingRate```, ```frameDuration``` and ```hopDuration```
+- Create new class and inherit it from ```FeatureExtractor``` base class
+- In constructor of the newly created class call base constructor with parameters ```samplingRate```, ```frameDuration``` and ```hopDuration```
 - Override ```ComputeFrom()``` method, properties ```FeatureDescriptions``` and ```FeatureCount```
 - If the feature extractor can be parallelized, then override ```IsParallelizable``` property (set to true) and ```ParallelCopy``` virtual method. ```ParallelCopy``` must return the clone of current extractor object (with full set of identical parameters) for parallel computations.
 
-Let's write new extractor that computes two values in each frame: maximum and minimum absolute differences between two neighbouring samples.
+For demo, let's write new extractor that computes two values in each frame: maximum and minimum absolute differences between two neighbouring samples.
 
 ```C#
 public class DeltaStatsExtractor : FeatureExtractor
