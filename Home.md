@@ -1,5 +1,10 @@
 Welcome to the NWaves wiki!
 
+[Known bugs and Changelog](https://github.com/ar1st0crat/NWaves/wiki/Known-bugs-and-changelog)
+
+
+Contents:
+
 - [Signals: general notes](https://github.com/ar1st0crat/NWaves/wiki/Signals:-general-notes)
 - [Input/output, playback and recording](https://github.com/ar1st0crat/NWaves/wiki/Input-output,-playback-and-recording)
 - [Signal builders](https://github.com/ar1st0crat/NWaves/wiki/Signal-builders)
@@ -10,4 +15,4 @@ Welcome to the NWaves wiki!
 - [Audio effects](https://github.com/ar1st0crat/NWaves/wiki/Audioeffects)
 - [Feature extractors](https://github.com/ar1st0crat/NWaves/wiki/Feature-extractors)
 - [Utils](https://github.com/ar1st0crat/NWaves/wiki/utils)
-- [Tips & advice](https://github.com/ar1st0crat/NWaves/wiki/tips)
+
