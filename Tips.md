@@ -1,3 +1,0 @@
-### Tips & advice
-
-(...under construction...)
