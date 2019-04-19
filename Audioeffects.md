@@ -45,12 +45,7 @@ Parameters can usually be tweaked at anytime during online processing.
 
 Audioeffects are customizable, some of their blocks can be reused. Many of them are based on LFOs (low frequency oscillators), and you can set your own LFO anytime (or pass it as a constructor parameter).
 
-All audioeffects support online filtering, except:
-
-- PitchShiftEffect
-- RobotEffect
-- WhisperEffect
-- MorphEffect
+All audioeffects support online filtering, except ```PitchShiftEffect``` (for online pitch-shifting the class ```PitchShiftVocoderEffect``` can be used).
 
 ### WahWah effect
 
@@ -211,12 +206,30 @@ Note. Overdrive, distortion and tube distortion are non-linear effects. They are
 
 ### Pitch shift effect
 
-Pitch shift is implemented using 2-stage algorithm: 1) time stretch; 2) linear interpolation. In order to construct an object of class ```PitchShiftEffect```, one needs to specify the pitch shift ratio and parameters of time stretching algorithm: FFT size, hop size and TSM algorithm:
+There are two classes for pitch shifting:
+
+- ```PitchShiftEffect```
+- ```PitchShiftVocoderEffect```
+
+```PitchShiftEffect``` provides only offline method based on 2-stage algorithm: 1) time stretch; 2) linear interpolation. In order to construct an object of class ```PitchShiftEffect```, one needs to specify the pitch shift ratio and parameters of time stretching algorithm: FFT size, hop size and TSM algorithm. In general, the quality of pitch shifted signal is satisfactory, however, in some cases you may want to apply anti-aliasing LP filter to the resulting signal.
 
 ```C#
-var pitchShift = new PitchShiftEffect(1.12, 1024, 200, TsmAlgorithm.PhaseVocoderPhaseLocking);
-
+var pitchShift = new PitchShiftEffect(1.12, 1024, 200);
 var shifted = pitchShift.ApplyTo(signal);
+```
+
+```PitchShiftVocoderEffect``` provides both offline and online methods based on phase vocoder technique with "spectral stretching" in frequency domain.
+
+```C#
+var pitchShift = new PitchShiftVocoderEffect(samplingRate, 1.12, 1024, 64);
+var shifted = pitchShift.ApplyTo(signal);
+
+// online:
+// while input sample is available
+{
+    var outputSample = pitchShift.Process(inputSample);
+    //...
+}
 ```
 
 ### Robotize
@@ -226,6 +239,13 @@ Phase vocoder-based effect. At each step phases are just set to 0.
 ```C#
 var robot = new RobotEffect(hopSize: 120, fftSize: 512);
 var robotized = robot.ApplyTo(signal);
+
+// online:
+// while input sample is available
+{
+    var outputSample = robot.Process(inputSample);
+    //...
+}
 ```
 
 ### Whisperize
@@ -235,6 +255,13 @@ Phase vocoder-based effect. At each step phases are simply randomized. Best resu
 ```C#
 var whisper = new WhisperEffect(hopSize: 60, fftSize: 256);
 var whispered = whisper.ApplyTo(signal);
+
+// online:
+// while input sample is available
+{
+    var outputSample = whisper.Process(inputSample);
+    //...
+}
 ```
 
 ### MorphEffect
@@ -244,6 +271,15 @@ Phase vocoder-based effect. At each processing step the output spectrum is combi
 ```C#
 var morpher = new MorphEffect(hopSize: 200, fftSize: 1024);
 var morphed = morpher.ApplyTo(signal1, signal2);
+
+// online:
+// while input sample is available
+{
+    // get inputSample and morphSample
+
+    var outputSample = morpher.Process(inputSample, morphSample);
+    //...
+}
 ```
 
 ### Create your own audioeffect 
