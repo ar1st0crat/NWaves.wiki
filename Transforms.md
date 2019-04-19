@@ -3,6 +3,8 @@ Currently, the following basic digital transforms are implemented:
 - Fast Fourier Transform (FFT)
 - Short-Time Fourier Transform (STFT)
 - Discrete Cosine Transform (type I-IV)
+- Hartley Transform
+- Mellin Transform
 - Cepstral Transform
 - Hilbert Transform
 - Goertzel algorithm for evaluation of one particular FFT term
@@ -177,6 +179,67 @@ dct3.Inverse(output, input);
 var dct4 = new Dct4(20, 12);  // type IV
 dct4.Direct(input, output);
 dct4.Inverse(output, input);
+```
+
+#### Hartley transformer
+
+```C#
+var dht = new HartleyTransform(512);
+
+dht.Direct(re);    // in-place
+dht.Inverse(re);   // in-place
+```
+
+#### Mellin transformer
+
+Mellin transformer has some specific features:
+- sizes of both input and output array must be specified (and (1) they may differ; (2) input size can be arbitrary, output size must be power of two)
+- currently, only ```Direct``` method is implemented
+
+The following code demonstrates that mellin spectra of a signal and its time-stretched version are (almost) identical:
+
+```C#
+var stretch = 1.5;
+
+int length = 256;
+int stretchedLength = (int)(stretch * length);
+
+// build sinusoid
+var sin1 = new SineBuilder()
+                   .SetParameter("freq", 5/*Hz*/)
+                   .SampledAt(length)
+                   .OfLength(length)
+                   .Build();
+
+// build the same sinusoid but time-stretched
+var sin2 = new SineBuilder()
+                   .SetParameter("freq", 5/*Hz*/)
+                   .SampledAt(stretchedLength)
+                   .OfLength(stretchedLength)
+                   .Build();
+
+var outputRe = new float[128];
+var outputIm = new float[128];
+
+// compute Mellin power spectrum of sinusoid
+var mt1 = new MellinTransform(length, 128);
+mt1.Direct(sin1.Samples, outputRe, outputIm);
+
+var mellinSpectrum1 = outputRe.Take(64)
+                              .Zip(outputIm, (re, im) => re * re + im * im)
+                              .ToArray();
+
+// compute Mellin power spectrum of time-stretched sinusoid
+var mt2 = new MellinTransform(stretchedLength, 128);
+mt2.Direct(sin2.Samples, outputRe, outputIm);
+
+var mellinSpectrum2 = outputRe.Take(64)
+                              .Zip(outputIm, (re, im) => re * re + im * im)
+                              .ToArray();
+
+// compute Mean Absolute Error between two spectra:
+var err = mellinSpectrum1.Zip(mellinSpectrum2, (s1, s2) => Math.Abs(s1 - s2)).Sum();
+
 ```
 
 #### Cepstral transformer:
