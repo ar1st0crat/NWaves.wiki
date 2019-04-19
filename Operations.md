@@ -217,7 +217,7 @@ Four well-known TSM algorithms are implemented. Each one is reflected in ```TsmA
 - WSOLA (waveform similarity overlap-add)
 - Paul stretch algorithm
 
-In general, phase vocoder with phase locking (PVIPL) produces best results. Wsola is good for speech signals, and is used by default in time-stretching operations (perhaps, unreasonable choice, since PVIPL works better). PaulStretch is different: it produces interesting sounds for large stretch factors (10 and more).
+In general, phase vocoder with phase locking (PVIPL) produces best results, so it's used by default in time-stretching operations. Wsola is usually good for speech signals. PaulStretch is different: it produces interesting sounds for large stretch factors (10 and more).
 
 Each algorithm is coded in separate class implementing ```IFilter``` interface.
 
@@ -243,13 +243,20 @@ Parameters ```fftSize``` and ```hopSize``` can be tweaked. But general recommend
 
 > [1979] M.Berouti, R.Schwartz, J.Makhoul "Enhancement of Speech Corrupted by Acoustic Noise".
 
-The class implements ```IFilter``` interface.
+The class implements ```IFilter``` and ```IOnlineFilter``` interfaces.
 
 ```C#
 // some noise signal is already measured or prepared
 
 var subtractor = new SpectralSubtractor(noise, fftSize: 1024, hopSize: 300);
 var clean = subtractor.ApplyTo(noisySignal);
+
+// online:
+// while input sample is available
+{
+    var outputSample = subtractor.Process(inputSample);
+    //...
+}
 
 // noise can be re-estimated:
 
