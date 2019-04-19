@@ -1,10 +1,10 @@
 ### Version 0.9.1
 
-Changes in a codebase (not yet in NuGet package):
-
 - Add adaptive filters (LMS variations, LMF, RLS)
 - Add Hartley transform
 - Add Mellin transform
+- Add wavetable and ADSR signal builders
+- Add PitchShiftVocoderEffect class
 - Add parameter ```int parallelThreads``` in ```ParallelComputeFrom``` method of feature extractors
 - Add overloaded versions of ```ParallelComputeFrom``` methods with ```startSample``` and ```endSample``` parameters
 - Implement online processing methods in ```SpectralSubtractor```, ```WhisperEffect```, ```RobotEffect```, ```MorphEffect```
