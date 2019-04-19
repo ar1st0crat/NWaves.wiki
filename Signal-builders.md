@@ -102,11 +102,17 @@ At the moment, there are 14 ready-to-use signal builders in NWaves.
 
 | Builder               | Parameter           | Parameter           | Parameter              | Parameter            |
 | --------------------- | ------------------- | ------------------- | ---------------------- | -------------------- |
+| *WaveTableBuilder*    |                     |                     |                        |                      |
+| *AdsrBuilder*         | "attackAmp", "amp"  | "attack", "a"       | "decay", "d"           | "sustain", "s"       |
 | *RampBuilder*         | "slope", "k"        | "intercept", "b"    |                        |                      |
 | *SincBuilder*         | "min", "low", "lo"  | "max", "high", "hi" | "frequency", "freq"    |                      |
 | *ChirpBuilder*        | "frequency", "freq" | "min", "low", "lo"  | "f0", "freq0", "start" | "f1", "freq1", "end" |
 
 For example, the cell "min", "low", "lo" means that the corresponding signal builder will recognize all these three keywords as the minimum amplitude value for a signal to be generated.
+
+Note. ```WaveTableBuilder``` doesn't have parameters, and the array of samples (i.e. wavetable) must be passed to constructor. The samples will be looped.
+
+Note. ```AdsrBuilder``` generates exponential ADSR envelope. Optional parameters represent the exponential slope at each corresponding stage. Defaults are 0.2 (and they're OK). There is also parameter ```attackAmp``` (or ```amp```) that represents the gain of attack part of ADSR curve (by default, it's 1.5).
 
 ## How to write your own signal builder
 
