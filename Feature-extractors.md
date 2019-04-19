@@ -1,14 +1,15 @@
 1) [Feature extractors](#feature-extractors)
-2) [Post-processing](#post-processing)
-3) [Serialization](#serialization)
-4) [Time-domain feature extractor](#time-domain-feature-extractor)
-5) [Spectral feature extractor](#spectral-feature-extractor)
-6) [Pitch](#pitch)
-7) [MPEG-7 feature extractor](#mpeg-7-feature-extractor)
-8) [MFCC/PNCC](#mfccpncc)
-9) [LPC/LPCC](#lpclpcc)
-10) [AMS](#ams)
-11) [Creating your own feature extractor](#creating-your-own-feature-extractor)
+2) [Pre-processing](#pre-processing)
+3) [Post-processing](#post-processing)
+4) [Serialization](#serialization)
+5) [Time-domain feature extractor](#time-domain-feature-extractor)
+6) [Spectral feature extractor](#spectral-feature-extractor)
+7) [Pitch](#pitch)
+8) [MPEG-7 feature extractor](#mpeg-7-feature-extractor)
+9) [MFCC/PNCC](#mfccpncc)
+10) [LPC/LPCC](#lpclpcc)
+11) [AMS](#ams)
+12) [Creating your own feature extractor](#creating-your-own-feature-extractor)
 
 ### Feature extractors
 
@@ -81,7 +82,42 @@ var lpcExtractor = new LpcExtractor(signal.SamplingRate, 16, 0.032, 0.015);
 var lpcVectors = lpcExtractor.ParallelComputeFrom(signal);
 ```
 
-*Note. ```ParallelComputeFrom()``` method involves all available CPU cores and this behavior can't be changed. That's just because in version 0.9.0 I simply forgot to add ```threadCount``` parameter to the method ((. In later versions this will be fixed, and there will be possibility to tweak the number of cores for computations. So far there's still a workaround: using public helper-method ```ParallelChunksComputeFrom(signal, threadCount)``` that actually allows changing the number of cores. However, it's slightly inconvenient, since it returns not the list of feature vectors, but the array of ```List<FeatureVector>``` calculated in each thread.*
+### Pre-processing
+
+In speech processing, pre-emphasis filters are often applied to signal before main processing. 
+
+There are 3 options to perform pre-emphasis filtering:
+
+1) set pre-emphasis coefficient in constructor of a feature extractor
+2) apply filter before processing and process filtered signal
+3) filter signal in-place and process it
+
+The first option is slightly slower, however it won't allocate extra memory and it won't mutate input signal (so, perhaps, it should be the choice by default). If preserving of the input signal is not required, then the third option is the best. If the input signal must be preserved and extra memory is not an issue, then the second approach is preferred (it'll be faster).
+
+```C#
+// option 1:
+
+var mfccExtractor = new MfccExtractor(sr, 13, filterbankSize: 24, preEmphasis: 0.95);
+var mfccVectors = mfccExtractor.ComputeFrom(signal);
+
+// option 2:
+// ApplyTo() will create new signal (allocate new memory)
+
+mfccExtractor = new MfccExtractor(sr, 13, filterbankSize: 24);
+var pre = new PreEmphasisFilter(0.95);
+var filtered = pre.ApplyTo(signal);
+mfccVectors = mfccExtractor.ComputeFrom(filtered);
+
+// option 3:
+// process array or DiscreteSignal samples in-place:
+
+for (var i = 0; i < signal.Length; i++)
+{
+    signal[i] = pre.Process(signal[i]);
+}
+
+mfccVectors = mfccExtractor.ComputeFrom(signal);
+```
 
 ### Post-processing
 
@@ -388,7 +424,7 @@ var vectors = extractor.ComputeFrom(signal);
 
 #### Pitch extractor
 
-There's also ```PitchExtractor``` class inherited from ```FeatureExtractor``` (however, it's created inside ```NWaves.Features``` namespace). Currently, it's based only on auto-correlation technique (since this method is universal and simply works more or less well). Each feature vector in the list contains one component: "pitch".
+There's also ```PitchExtractor``` class inherited from ```FeatureExtractor```. Currently, it's based only on auto-correlation technique (since this method is universal and simply works more or less well). Each feature vector in the list contains one component: "pitch".
 
 ```C#
 var sr = signal.SamplingRate;
@@ -523,22 +559,17 @@ Constructor of PNCC and SPNCC extractors has one additional parameter:
 
 - ```int power``` (by default 15)
 
-If power is set to 0 then the Log10(x) operation will be applied to spectrum before doing DCT-II. Otherise the operation Pow(x, 1/power) will be applied.
+If power is set to 0 then the Log10(x) operation will be applied to spectrum before doing DCT-II. Otherwise the operation Pow(x, 1/power) will be applied.
+
+Since PNCC involves temporal causal filtering, the first 2M (i.e. 4 by default) vectors will be zero.
+
+```PnccExtractor``` doesn't perform mean normalization in the end, but it can be done manually:
 
 ```C#
 var sr = signal.SamplingRate;
 
 var mfccExtractor = new MfccExtractor(sr, 13, filterbankSize: 24, preEmphasis: 0.95);
 var mfccVectors = mfccExtractor.ParallelComputeFrom(signal);
-
-/* the following lines of code are equivalent to previous lines,
-   except that in this case intermediate signal will be created after
-   processing original signal with pre-emphasis filter:
-
-var mfccExtractor = new MfccExtractor(sr, 13, filterbankSize: 24);
-var preEmphasis = new PreEmphasisFilter(0.95);
-var mfccVectors = mfccExtractor.ParallelComputeFrom(preEmphasis.ApplyTo(signal));
-*/
 
 var pnccExtractor = new PnccExtractor(sr, 13);
 var pnccVectors = pnccExtractor.ComputeFrom(signal, /*from*/1000, /*to*/10000 /*sample*/);
