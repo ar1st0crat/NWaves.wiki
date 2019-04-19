@@ -17,7 +17,8 @@ Contents:
    1) [Moving average filter](#moving-average-filter)
    2) [Feedforward comb filter](#feedforward-comb-filter)
    3) [Pre-emphasis filter](#pre-emphasis-filter)
-6) [Miscellaneous](#miscellaneous)
+6) [Adaptive filters](#adaptive-filters)
+7) [Miscellaneous](#miscellaneous)
    1) [Median filter](#median-filter)
    2) [Wiener filter](#wiener-filter)
 
@@ -38,7 +39,7 @@ In the most general sense, *Filter*, or *system*, is basically anything that som
 
 ```IFilter``` interface defines the contract for *offline* filter, whereas ```IOnlineFilter``` defines the contract for *online* filter. The term 'offline' means that the filtering routine accepts entire signal, processes it and returns the entire signal as well (```ApplyTo()``` method). Online filters, on the other hand, allow processing sample after sample (returning each new sample immediately). Usually they maintain some state under the hood, and this state can be reset (```Reset()``` method).
 
-Ideally, all actual filters would implement both interfaces, and ```ApplyTo()``` method would simply reduce to calling the ```Process()``` method sample after sample. And this is how most filters are implemented in NWaves. However, there are also certain filters (including some audioeffects) that offer only offline functionality so far.
+Ideally, all actual filters would implement both interfaces, and ```ApplyTo()``` method would simply reduce to calling the ```Process()``` method sample after sample. And this is how most filters are implemented in NWaves.
 
 Filters broadly fall into two categories:
 - linear filters
@@ -589,6 +590,29 @@ It's a very simple filter widely used in speech processing:
 var filter = new PreEmphasisFilter(0.97);
 
 // note the sign is different! the kernel will be: {1, -0.97}
+```
+
+### Adaptive filters
+
+- LmsFilter
+- NlmsFilter
+- SignLmsFilter
+- VariableStepLmsFilter
+- LmfFilter
+- NlmfFilter
+- RlsFilter
+
+Example:
+
+```C#
+AdaptiveFilter filter = new NlmsFilter(5, mu);
+
+// suppose, we have input and desired signals
+
+var adapted = Enumerable.Range(0, input.Length)
+                        .Select(i => filter.Process(input[i], desired[i]));
+
+var adaptedWeights = filter.Weights;
 ```
 
 ### Miscellaneous
