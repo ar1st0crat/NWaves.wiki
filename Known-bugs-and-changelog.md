@@ -4,6 +4,8 @@
 - Add ```DesignFilter.TfToSos() / SosToTf()``` methods for second-order sections
 - Add Savitzky-Golay filter (window size up to 31; derivatives 0, 1, 2)
 - Add ```PolyphaseSystem``` class
+- Add ```HarmonicPercussiveSeparator``` class
+- Add ```Stft``` methods: ```MagnitudePhaseSpectrogram()```/```ReconstructMagnitudePhase()```
 
 ### Version 0.9.1
 
