@@ -27,9 +27,9 @@ var tf = filter.Tf;  // looks the same, but now it's more optimized
 // FirFilter / IirFilter classes are now used only for filtering.
 // Everything related to filter design & analysis as of ver.0.9.2
 // is concentrated in TransferFunction class. It was here before,
-// but FDA responsibilities were mixed between filters and Tf.
+// but FDA responsibilities were somewhat mixed between filters and Tf.
 
-// Filter objects contained arrays both 32-bit and 64-bit coefficients
+// Filter objects contained arrays of both 32-bit and 64-bit coefficients
 // although filtering was (and still is) done with 32-bit floats
 // and FDA was (and still is) done with 64-bit doubles.
 
@@ -42,6 +42,8 @@ var tf = filter.Tf;
 // in this case TransferFunction will be generated on the fly
 // from 32-bit floats (so we'll lose precision).
 // Internal Tf object of the filter is still null.
+// Memory efficient, but this filter maybe lacks precision for filter analysis.
+// If we need just to filter data, this is the best solution.
 
 var filter = new IirFilter(new TransferFunction(new[] { 1, 0.2, -0.3 }, new[] { 1, 0.9 }));
 var tf = filter.Tf;
@@ -51,21 +53,21 @@ var tf = filter.Tf;
 // and memory inefficient.
 
 
-// Surely, we can work just with TF object, without any filters:
+// Surely, we can work just with TF object, without any filter objects:
 
 var tf = new TransferFunction(new[] { 1, 0.2, -0.3 }, new[] { 1, 0.9 });
 var zeros = tf.Zeros;
 var freqResponse = tf.FrequencyResponse(1024);
 // etc.
 
-// 64bit precision:
+// 64-bit precision:
 var tf1 = new TransferFunction(b, a);
-var tf2 = new TransferFunction(c, d);
+var tf2 = new TransferFunction(d, c);
 var tf = tf1 * tf2;
 
-// 32 bit precision:
+// 32-bit precision:
 var filter1 = new IirFilter(b, a);
-var filter2 = new TransferFunction(c, d);
+var filter2 = new TransferFunction(d, c);
 var filter = filter1 * filter2;
 
 
