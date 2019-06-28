@@ -67,19 +67,19 @@ var tf = tf1 * tf2;
 
 // 32-bit precision:
 var filter1 = new IirFilter(b, a);
-var filter2 = new TransferFunction(d, c);
+var filter2 = new IirFilter(d, c);
 var filter = filter1 * filter2;
 
 
 // also:
-var hpFilter = DesignFilter.LpToHp(lpFilter);
-var lowpass  = DesignFilter.HpToLp(hpFilter);
+var hpFilter = DesignFilter.LpToHp(filter);
+var lpFilter = DesignFilter.HpToLp(hpFilter);
 var bpFilter = DesignFilter.FirBp(123, 0.05f, 0.15f);
 var brFilter = DesignFilter.FirBr(201, 0.08f, 0.23f, WindowTypes.Kaiser);
 
 // became:
-var hpFilter = DesignFilter.FirLpToHp(lpFilter);
-var lowpass  = DesignFilter.FirHpToLp(hpFilter);
+var hpFilter = DesignFilter.FirLpToHp(filter);
+var lpFilter = DesignFilter.FirHpToLp(hpFilter);
 var bpFilter = DesignFilter.FirWinBp(123, 0.05, 0.15);
 var brFilter = DesignFilter.FirWinBr(201, 0.08, 0.23, WindowTypes.Kaiser);
 
