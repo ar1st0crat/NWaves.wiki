@@ -2,12 +2,17 @@
 
 - Add more IIR filters: Bessel, Chebyshev-I & II, Elliptic, Thiran
 - Add ```TfToSos / SosToTf``` methods to ```DesignFilter``` class for working with second-order sections
-- Add Savitzky-Golay filter (window size up to 31; derivatives 0, 1, 2)
+- Add ```SavitzkyGolayFilter``` class (window size up to 31; derivatives 0, 1, 2)
 - Add ```PolyphaseSystem``` class
-- Add ```HarmonicPercussiveSeparator``` class
+- Add ```PlpExtractor``` class
 - Add ```Stft``` methods: ```MagnitudePhaseSpectrogram()```/```ReconstructMagnitudePhase()```
+- Add ```HarmonicPercussiveSeparator``` class
+- Add ```GriffinLimReconstructor``` class
 - Add ```Remez``` class for equiripple FIR filter design
 - Add methods ```FirWin(Lp|Hp|Bp|Bs)``` and ```FirEquiripple(Lp|Hp|Bp|Bs)``` to ```DesignFilter``` class
+- Fix bug with pre-emphasis in ```PnccExtractor``` that led to less accurate results
+- Add ```lpcOrder``` parameter to ```LpccExtractor```
+- Add ```RealFft``` class and use it instead of ```Fft``` where possible (25-35% performance gain)
 - Important change in interface and implementation of LTI filter classes (*more in tutorial soon*):
 ```C#
 
@@ -84,8 +89,6 @@ var bpFilter = DesignFilter.FirWinBp(123, 0.05, 0.15);
 var brFilter = DesignFilter.FirWinBr(201, 0.08, 0.23, WindowTypes.Kaiser);
 
 ```
-- Add ```Griffin-Lim``` method to ```Stft``` class (planned)
-- Add Plp extractor (planned)
 - Add wavelets (planned)
 
 ### Version 0.9.1
