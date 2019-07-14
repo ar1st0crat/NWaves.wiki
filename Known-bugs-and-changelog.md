@@ -5,6 +5,11 @@
 - Add ```SavitzkyGolayFilter``` class (window size up to 31; derivatives 0, 1, 2)
 - Add ```PolyphaseSystem``` class
 - Add ```PlpExtractor``` class
+- Add ```Lpc``` class with new methods ```Lpc.ToLsf / Lpc.FromLsf```, move LPC-related functions to ```Lpc```
+- Add more customizations in ```MfccExtractor``` class
+- Add preconfigured extractors: ```MfccExtractorHtk``` and ```MfccExtractorSlaney```
+- Add more customizations in ```FilterBanks``` class
+- Add ```VtlnWarper``` class
 - Add ```Stft``` methods: ```MagnitudePhaseSpectrogram()```/```ReconstructMagnitudePhase()```
 - Add ```HarmonicPercussiveSeparator``` class
 - Add ```GriffinLimReconstructor``` class
