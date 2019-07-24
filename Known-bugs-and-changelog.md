@@ -3,9 +3,10 @@
 - Add more IIR filters: Bessel, Chebyshev-I & II, Elliptic, Thiran
 - Add ```TfToSos / SosToTf``` methods to ```DesignFilter``` class for working with second-order sections
 - Add ```SavitzkyGolayFilter``` class (window size up to 31; derivatives 0, 1, 2)
+- Add ```Fwt``` class for Fast Wavelet Transform and wavelets ("haar", "db1-20", "sym2-20", "coif1-5")
 - Add ```PolyphaseSystem``` class
 - Add ```PlpExtractor``` class
-- Add ```Lpc``` class with new methods ```Lpc.ToLsf / Lpc.FromLsf```, move LPC-related functions to ```Lpc```
+- Add ```Lpc``` class with new methods ```ToLsf / FromLsf```, move LPC-related functions to ```Lpc```
 - Add more customizations in ```MfccExtractor``` class
 - Add preconfigured extractors: ```MfccExtractorHtk``` and ```MfccExtractorSlaney```
 - Add more customizations in ```FilterBanks``` class
@@ -28,7 +29,7 @@ var magnitudeResponse = filter.FrequencyResponse().Magnitude;
 var tf = filter.Tf;
 
 // became:
-var filter = new FirFilter(DesignFilter.FirLp(145, 0.15));
+var filter = new FirFilter(DesignFilter.FirWinLp(145, 0.15));
 var impulseResponse = filter.Tf.ImpulseResponse();
 var magnitudeResponse = filter.Tf.FrequencyResponse().Magnitude;
 var tf = filter.Tf;  // looks the same, but now it's more optimized
@@ -94,7 +95,6 @@ var bpFilter = DesignFilter.FirWinBp(123, 0.05, 0.15);
 var brFilter = DesignFilter.FirWinBr(201, 0.08, 0.23, WindowTypes.Kaiser);
 
 ```
-- Add wavelets (planned)
 
 ### Version 0.9.1
 
