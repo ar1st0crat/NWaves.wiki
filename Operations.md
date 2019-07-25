@@ -2,17 +2,20 @@ High-level operations are based, one way or another, on transforms and filters.
 
 Here's the list of available operations:
 
-- Convolution
-- Cross-correlation
-- Block convolution
-- Resampling
-- Time-stretching
-- Rectification
-- Envelope detection
-- Spectral subtraction
-- Deconvolution
+- [Convolution](#convolver)
+- [Cross-correlation](#convolver)
+- [Block convolution](#blockconvolver)
+- [Resampling](#resampler)
+- [Time-stretching](#tsm-time-scale-modification)
+- [Rectification](#rectification)
+- [Envelope detection](#envelopefollower)
+- [Spectral subtraction](#spectralsubtractor)
+- [Signal reconstruction from spectrogram](#griffin-lim-algorithm)
+- [Harmonic-percussive source separation](#harmonicpercussiveseparator)
+- [Modulation](#modulator)
+- [Deconvolution](#deconvolution)
 
-Each operation can be carried out using the corresponding static method of ```Operation``` class:
+Most operations can be carried out using the corresponding static methods of ```Operation``` class:
 
 ```C#
 // convolution
@@ -33,7 +36,7 @@ var updown = Operation.ResampleUpDown(signal, 3, 2);
 
 // tsm
 
-var stretch = Operation.TimeStretch(signal, 0.7, TsmAlgorithm.PhaseVocoderPhaseLocking);
+var stretch = Operation.TimeStretch(signal, 0.7, TsmAlgorithm.Wsola);
 var cool = Operation.TimeStretch(signal, 16, TsmAlgorithm.PaulStretch);
 
 // envelope following
@@ -188,6 +191,20 @@ var fasterFilter = DesignFilter.FirLp(51, 0.5f / 3);
 resampled = resampler.Interpolate(signal, 3, fasterFilter);
 ```
 
+### Rectification
+
+```Operation``` class provides methods for rectification. Unlike their ```DiscreteSignal``` analogs, these methods don't affect initial signal:
+
+```C#
+
+var fullRect = Operation.FullRectify(signal);
+var halfRect = Operation.HalfRectify(signal);
+
+signal.FullRectify();  // in-place
+signal.HalfRectify();  // in-place
+
+```
+
 ### EnvelopeFollower
 
 ```EnvelopeFollower``` class implements ```IOnlineFilter``` interface. It's used, for instance, in AutoWah audio effect.
@@ -264,6 +281,88 @@ subtractor.EstimateNoise(newNoise);
 clean = subtractor.ApplyTo(noisySignal);
 ```
 
+### Griffin-Lim algorithm
+
+This algorithm allows reconstructing a signal from a given power or magnitude spectrogram. The algorithm is iterative so we can specify number of iterations in ```Reconstruct()``` method (by default, it's 20) or call ```Iterate()``` method any number of times.
+
+```C#
+
+var stft = new Stft(512, 200);
+
+// someone has computed spectrogram before like this:
+// var spectrogram = stft.Spectrogram(signal);
+
+// and we'd like to reconstruct signal from spectrogram:
+
+var griffinLim = new GriffinLimReconstructor(spectrogram, stft);    // for power spectrogram (default)
+var griffinLim = new GriffinLimReconstructor(spectrogram, stft, 1); // for magnitude spectrogram
+float[] reconstructed = griffinLim.Reconstruct();
+var signal = new DiscreteSignal(16000, reconstructed);
+
+// if we want more iterations:
+float[] reconstructed = griffinLim.Reconstruct(50);
+
+// step-by-step:
+var reconstructed = griffinLim.Iterate();            // listen / visualize result
+reconstructed = griffinLim.Iterate(reconstructed);   // listen / visualize result
+reconstructed = griffinLim.Iterate(reconstructed);   // listen / visualize result
+
+// done, the result is OK for us
+
+```
+
+### HarmonicPercussiveSeparator
+
+```HarmonicPercussiveSeparator``` class performs HPSS according to 
+
+> [2010] D.Fitzgerald. Harmonic/percussive separation using median filtering // 13th International Conference on Digital Audio Effects (DAFX10), Graz, Austria, 2010.
+
+Conceptually the algorithm is pretty simple:
+
+- compute signal spectrogram
+- do median filtering along time axis (harmonic part)
+- do median filtering along frequency axis (percussive part)
+- post-process two filtered spectrograms using certain mask
+- reconstruct signals from updated spectrograms (optional)
+
+```C#
+
+var masking = HpsMasking.Wiener2;
+var hpss = new HarmonicPercussiveSeparator(2048, 400, 25, 17, masking);
+
+var signals = hpss.EvaluateSignals(signal);
+
+// ...or we can compute only spectrograms
+var spectrograms = hpss.EvaluateSpectrograms(signal);
+
+harmonicSignal = signals.Item1;
+percussiveSignal = signals.Item2;
+
+harmonicSpectrograms = spectrograms.Item1;
+percussiveSpectrograms = spectrograms.Item2;
+
+```
+
+Constructor parameters are:
+
+ - FFT size for STFT
+ - hop size for STFT
+ - window size for "harmonic" median filter
+ - window size for "percussive" median filter
+ - masking mode (binary, Wiener1, Wiener2):
+
+```C#
+
+// we have two spectrograms;
+// each sample in filtered spectrogram is post-processed based on itself (h) and
+// the corresponding sample (p) of alternative spectrogram:
+
+float BinaryMask(float h, float p) =>  { return h > p ? 1 : 0; }
+float WienerMask1(float h, float p) => { return h + p > 1e-10 ? h / (h + p) : 0; }
+float WienerMask2(float h, float p) => { return h + p > 1e-10 ? h * h / (h * h + p * p) : 0; }
+
+```
+
 ### Modulator
 
 - Amplitude modulation / demodulation
@@ -284,4 +383,25 @@ var modFreq = modulator.Frequency(baseband, carrierAmplitude: 1, carrierFrequenc
 var demodFreq = modulator.DemodulateFrequency(modFreq);
 
 var modPhase = modulator.Phase(baseband, 1, 16000/*Hz*/, deviation: 0.1f);
+```
+
+### Deconvolution
+
+The deconvolution operation has well-known numerical problems when it's done via FFT. It will work OK if the corresponding polynomials can be divided.
+
+```C#
+
+var signal = new ComplexDiscreteSignal(1, new[] { 1, 0, 0, -27 });
+var kernel = new ComplexDiscreteSignal(1, new[] { 1, -3 });
+
+var c = new ComplexConvolver();
+var deconvolved = c.Deconvolve(signal, kernel);
+
+// deconvolved: { 1, 3, 9 }
+
+// x^3 - 27 = (x - 3)(x^2 + 3x + 9)
+
+```
+
+
 ```
