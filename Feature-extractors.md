@@ -6,18 +6,21 @@
 6) [Spectral feature extractor](#spectral-feature-extractor)
 7) [Pitch](#pitch)
 8) [MPEG-7 feature extractor](#mpeg-7-feature-extractor)
-9) [MFCC/PNCC](#mfccpncc)
-10) [LPC/LPCC](#lpclpcc)
-11) [AMS](#ams)
-12) [Creating your own feature extractor](#creating-your-own-feature-extractor)
+9) [Filterbank extractor](#filterbankextractor)
+10) [MFCC/PNCC](#mfccpncc)
+11) [LPC/LPCC](#lpclpcc)
+12) [PLP](#plpextractor)
+13) [Wavelet extractor](#waveletextractor)
+14) [AMS](#ams)
+15) [Creating your own feature extractor](#creating-your-own-feature-extractor)
 
 ### Feature extractors
 
 All feature extractors are inherited from abstract class ```FeatureExtractor```. It's relatively complex, so first we'll consider only the most important part. The rest will be discussed in section [Creating your own feature extractor](#creating-your-own-feature-extractor).
 
-Each feature extractor has method ```ComputeFrom()``` that takes ```float[]``` array or ```DiscreteSignal``` as input (and optionally starting and ending positions for analysis). Extractors can and must be reused: create extractor object once and call ```ComputeFrom()``` method every time there's a new portion of data and new features should be calculated.
+Each feature extractor has method ```ComputeFrom()``` that takes ```float[]``` array or ```DiscreteSignal``` as input (and optionally starting and ending positions for analysis). Extractors can and must be reused: create extractor object once and call ```ComputeFrom()``` or ```ProcessFrame()``` method every time there's a new portion of data and new features should be calculated.
 
-All feature extractors decompose signal or array of samples into sequence of frames with certain hop. So in constructor of any feature extractor at least (1) sampling rate, (2) number of features, (3) frame duration and (4) hop duration (in seconds) must be specified.
+All feature extractors decompose signal or array of samples into sequence of frames with certain hop. So in constructor of any feature extractor at least (1) sampling rate, (2) frame duration and (3) hop duration (in seconds) must be specified.
 
 Properties:
 
@@ -31,17 +34,21 @@ Properties:
 - ```int HopSize``` (in samples)
 - ```int SamplingRate```
 
-Methods:
+Main methods:
 
-- ```abstract List<FeatureVector> ComputeFrom()```
+- ```abstract float[] ProcessFrame()```
+- ```virtual List<FeatureVector> ComputeFrom()```
 - ```virtual List<FeatureVector> ParallelComputeFrom()```
-- ```virtual bool IsParallelizable()```
+- ```virtual void Reset()```
 
 Example:
 
 ```C#
 var mfccExtractor = new MfccExtractor(signal.SamplingRate, 13, 0.025, 0.01);
 var mfccVectors = mfccExtractor.ComputeFrom(signal);
+
+// process only one frame:
+float[] features = mfccExtractor.ProcessFrame(block);
 
 // let's say we have some samples from external source
 // process them with same extractor
@@ -65,7 +72,7 @@ Feature extractors return collection of feature vectors (```List<FeatureVector>`
 - ```double TimePosition```
 - ```float[] Features```
 
-Also, there is method ```featureVector.Statistics()``` returning Dictionary with keys:
+Also, there's an extension method ```Statistics()``` returning Dictionary with keys:
 
 ```C#
 var stats = featureVector.Statistics();
@@ -75,7 +82,7 @@ var max = stats["max"];
 var avg = stats["mean"];
 ```
 
-Feature extractors can be parallelizable, i.e. they can create their internal clones which will simultaneously process different parts of signal. In this case property ```IsParallelizable``` will return true. All available extractors in NWaves are parallelizable, except ```PnccExtractor```. For example:
+Feature extractors can be parallelizable, i.e. they can create their internal clones which will simultaneously process different parts of signal. In this case property ```IsParallelizable``` will return true. All available extractors in NWaves are parallelizable (except ```PnccExtractor```, ```SpnccExtractor``` and ```AmsExtractor```). For example:
 
 ```C#
 var lpcExtractor = new LpcExtractor(signal.SamplingRate, 16, 0.032, 0.015);
@@ -146,7 +153,7 @@ Method ```AddDeltas()``` extends each feature vector in the list. Deltas are com
 
 ![img](http://latex.codecogs.com/svg.latex?%5Cdelta_t%3D%5Cfrac%7B%5Csum%5Climits_%7Bn%3D1%7D%5E%7BN%7Dn%28f_%7Bt%2Bn%7D-f_%7Bt-n%7D%29%7D%7B2%5Csum%5Climits_%7Bn%3D1%7D%5E%7BN%7Dn%5E2%7D)
 
-Since in NWaves N is fixed and N=2, the formula reduces to:
+N can be passed as parameter. By default, N=2 so the formula reduces to:
 
 ![img](http://latex.codecogs.com/svg.latex?%5Cdelta_t%3D%5Cfrac%7B1%7D%7B10%7D%282f_%7Bt%2B2%7D%2Bf_%7Bt%2B1%7D-f_%7Bt-1%7D-2f_%7Bt-2%7D%29)
 
@@ -538,6 +545,14 @@ var harmonicFeatures = mpeg7Extractor.HarmonicSet;
 
 ### MFCC/PNCC
 
+Since so many variations of MFCC have been developed since 1980, ```MfccExtractor``` class is very general and allows customizing pretty everything:
+
+ - filterbank (by default it's MFCC-FB24 HTK/Kaldi-style)
+ - non-linearity type (logE, log10, decibel (Librosa power_to_db analog), cubic root)
+ - spectrum calculation type (power/magnitude normalized/not normalized)
+ - DCT type (1,2,3,4 normalized or not): "1", "1N", "2", "2N", etc.
+ - floor value for LOG-calculations (usually it's float.Epsilon; HTK default seems to be 1.0 and in librosa 1e-10 is used)
+
 ```MfccExtractor``` constructor has a lot of parameters, and there are broad possibilities for customization: you can pass your own filter bank, for instance bark bank, then the algorithm will become BFCC, or the gammatone bank, then it'll become GFCC, etc.
 
 Full list of constructor parameters:
@@ -546,14 +561,19 @@ Full list of constructor parameters:
 - ```int featureCount``` (number of MFCC coefficients)
 - ```double frameDuration``` (0.0256 seconds by default)
 - ```double hopDuration``` (0.010 seconds by default)
-- ```int filterbankSize``` (20 by default)
+- ```int filterbankSize``` (24 by default)
 - ```double lowFreq``` (0 by default, filter bank lower frequency)
 - ```double highFreq``` (samplingRate / 2 by default, filter bank upper frequency)
 - ```int fftSize``` (by default 0, i.e. it will be calculated automatically as the closest power of 2 to FrameSize)
 - ```float[] filterbank``` (by default ```null```, i.e. filterbank will be generated from parameters above)
 - ```int lifterSize``` (22 by default)
 - ```double preEmphasis``` (positive pre-emphasis coefficient, by default 0 - no pre-emphasis)
+- ```bool includeEnergy``` (replace first coefficient with frame energy, false by default)
+- ```string dctType``` ("1", "1N", "2", "2N", "3", "3N", "4", "4N")
+- ```NonLinearityType nonLinearity``` (LogE, Log10, ToDecibel, CubicRoot, None)
+- ```SpectrumType spectrumType``` (Power, Magnitude, PowerNormalized, MagnitudeNormalized)
 - ```WindowTypes window``` (by default, ```WindowTypes.Hamming```)
+- ```float logFloor``` (```float.Epsilon``` by default)
 
 Constructor of PNCC and SPNCC extractors has one additional parameter:
 
@@ -561,7 +581,7 @@ Constructor of PNCC and SPNCC extractors has one additional parameter:
 
 If power is set to 0 then the Log10(x) operation will be applied to spectrum before doing DCT-II. Otherwise the operation Pow(x, 1/power) will be applied.
 
-Since PNCC involves temporal causal filtering, the first 2M (i.e. 4 by default) vectors will be zero.
+Since PNCC involves temporal causal filtering, the first M (i.e. 2 by default) vectors will be zero.
 
 ```PnccExtractor``` doesn't perform mean normalization in the end, but it can be done manually:
 
@@ -586,24 +606,38 @@ var bfccExtractor = new MfccExtractor(sr, 13, filterbank: barkbank, preEmphasis:
 var bfccVectors = bfccExtractor.ParallelComputeFrom(signal);
 ```
 
+Still, manual configuration of filter banks can be very annoying and error-prone. There are two basic standards in MFCC computations: **MFCC FB-24** (HTK, Kaldi) and **MFCC-FB40** (Slaney's Auditory Toolbox, Librosa). Luckily, there are two ```MfccExtractor``` subclasses in NWaves created just for that: ```MfccExtractorHtk``` and ```MfccExtractorSlaney```. These extractors were thoroughly tested against HTK and librosa, and they give similar results (there are some minor discrepancies, though).
+
+For constructing both of these objects you need to specify only the basic parameters of filterbanks, and their weights will be created then automatically:
+
+```C#
+// possible configurations:
+
+var mfccHtk = new MfccExtractorHtk(16000, 13, filterbankSize: 26, lowFreq: 200, highFreq: 6000);
+var mfccSlaney = new MfccExtractorSlaney(16000, 13, lowFreq: 200);
+
+// if highFreq is not specified then it's automatically set to samplingRate / 2
+```
+
 ### LPC/LPCC
 
 Full list of constructor parameters:
 
 - ```int samplingRate```
-- ```int order``` (LPC order, i.e. number of LPC coefficients)
+- ```int order``` (LPC order, the number of coefficients will be ```order+1```)
 - ```double frameDuration``` (0.0256 seconds by default)
 - ```double hopDuration``` (0.010 seconds by default)
 - ```double preEmphasis``` (positive pre-emphasis coefficient, by default 0 - no pre-emphasis)
 - ```WindowTypes window``` (by default, ```WindowTypes.Rectangular```)
 
-Constructor of LPCC extractor has one additional parameter:
+Constructor of LPCC extractor has two additional parameters:
 
+- ```int featureCount``` (number of LPCC coefficients, in general it's not equal to ```lpcOrder```)
 - ```int lifterSize``` (by default 22)
 
 ```C#
 var lpcExtractor = new LpcExtractor(sr, 16, 0.050, 0.020, 0.95);
-var lpccExtractor = new LpccExtractor(sr, 16, 0.050, 0.020, 26, 0.95);
+var lpccExtractor = new LpccExtractor(sr, 16, 0.050, 0.020, lpcOrder: 8, lifterSize: 20, preEmphasis: 0.95);
 ```
 
 ### AMS
@@ -652,8 +686,9 @@ If neither filterbank, nor featuregram are specified then the filterbank is gene
 In order to create new feature extractor, the following steps should be taken:
 
 - Create new class and inherit it from ```FeatureExtractor``` base class
-- In constructor of the newly created class call base constructor with parameters ```samplingRate```, ```frameDuration``` and ```hopDuration```
-- Override ```ComputeFrom()``` method, properties ```FeatureDescriptions``` and ```FeatureCount```
+- In constructor of the newly created class call base constructor with parameters ```samplingRate```, ```frameDuration```, ```hopDuration```, ```preEmphasis``` and ```window```
+- Override ```ProcessFrame()``` method, properties ```FeatureDescriptions``` and ```FeatureCount```
+- Optionally override ```ComputeFrom()``` method
 - If the feature extractor can be parallelized, then override ```IsParallelizable``` property (set to true) and ```ParallelCopy``` virtual method. ```ParallelCopy``` must return the clone of current extractor object (with full set of identical parameters) for parallel computations.
 
 For demo, let's write new extractor that computes two values in each frame: maximum and minimum absolute differences between two neighbouring samples.
