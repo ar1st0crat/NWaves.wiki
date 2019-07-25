@@ -3,7 +3,6 @@ Currently, the following basic digital transforms are implemented:
 - [Complex Fast Fourier Transform (FFT)](#fft-transformers)
 - [Real Fast Fourier Transform (RealFFT)](#fft-transformers)
 - [Short-Time Fourier Transform (STFT)](#short-time-fourier-transform)
-- [Window functions](#window-functions)
 - [Fast Wavelet Transform (FWT)](#fast-wavelet-transform)
 - [Discrete Cosine Transform (type I-IV)](#dct-transformers)
 - [Cepstral Transform](#cepstral-transformer)
@@ -14,6 +13,7 @@ Currently, the following basic digital transforms are implemented:
 
 Also read this:
 - [Efficient spectral processing](#efficient-spectral-processing)
+- [Window functions](#window-functions)
 - [64-bit FFT](#64-bit-fft)
 
 Note, the implementation of algorithms is far from optimized. Nevertheless, even on humble modern hardware the overall speed of transforms allows performing a lot of useful things without significant or noticeable delays. And who says that it's the last version of NWaves? 😃 There's always a place for optimizations, and corresponding PRs are very welcome.
@@ -258,6 +258,7 @@ FWT constructor accepts two parameters: FWT size and the ```Wavelet``` object. T
 var fwt = new Fwt(108, new Wavelet("db5"));
 
 var maxLevel = fwt.MaxLevel(108);  // maxLevel = 3
+                                   // maxLevel is auto-computed and used for Fwt by default
 
 // 108 samples ->   54 samples + 54 samples
 
