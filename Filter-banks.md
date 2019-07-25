@@ -1,10 +1,12 @@
-Static class ```FilterBanks``` provides methods for obtaining the most widely used *frequency bands* as well as the *general shapes* of frequency responses of filters that can be used in various filter bank systems.
+Static class ```FilterBanks``` provides methods for obtaining the most widely used *frequency bands* as well as the *general shapes* of frequency responses (weights) of filters that can be used in various filter bank systems.
 
-The frequency band is essentially the tuple of three values ```Tuple<double, double, double>``` (left frequency, center frequency, right frequency of the band). Center frequencies may be distributed uniformly according to one of the following scales:
+The frequency band is essentially the tuple of three values ```Tuple<double, double, double>``` (left frequency, center frequency, right frequency of the band). Center frequencies may be distributed uniformly according to one of the following widely used and well-known scales:
 
  - Herz bands
  - Mel bands
- - Bark bands
+ - Mel bands according to Malcolm Slaney
+ - Bark bands (version 1)
+ - Bark bands (version 2)
  - Critical bands
  - Octaves (as specified in MPEG-7 standard)
 
@@ -17,9 +19,11 @@ Example:
 ```C#
 // 12 overlapping mel bands in frequency range [0, 4000] Hz
 var melBands = FilterBanks.MelBands(12, fftSize, sampRate, 0, 4000, true);
+var melBands = FilterBanks.MelBandsSlaney(12, fftSize, sampRate, 200, 4200, false);
 
 // 16 non-overlapping bark bands in frequency range [200, 4200] Hz
 var barkBands = FilterBanks.BarkBands(16, fftSize, sampRate, 200, 4200, false);
+var barkBands = FilterBanks.BarkBandsSlaney(16, fftSize, sampRate, 200, 4200, false);
 
 // 10 non-overlapping critical bands in frequency range [1000, 5000] Hz
 var criticalBands = FilterBanks.CriticalBands(10, fftSize, sampRate, 1000, 5000);
@@ -50,6 +54,28 @@ This method also will ignore the parameter ```filterCount``` **if** it's greater
 
 By default low frequency is set to 0 and high frequency is set to samplingRate/2, except for ```OctaveBands()```, where low frequency is 62.5 Hz by default.
 
+Finally, let's take a look at variations of Herz/Mel and Herz/Bark mappings.
+
+Mel frequencies are computed from Herz frequencies by formula:
+
+```C#
+double HerzToMel(double herz) => 1127 * Math.Log(herz / 700 + 1);
+```
+
+Malcolm Slaney suggested [another algorithm described here](https://engineering.purdue.edu/~malcolm/interval/1998-010/).
+
+Bark frequencies are computed from Herz frequencies by formula [Traunmüller, 1990]:
+
+```C#
+double HerzToBark(double herz) => (26.81 * herz) / (1960 + herz) - 0.53;
+```
+
+In Slaney's filterbank another formula is used [Wang et al., 1992]:
+
+```C#
+double HerzToBarkSlaney(double herz) => 6 * MathUtils.Asinh(herz / 600);
+```
+
 ### Shapes
 
 The above-mentioned methods return the array of frequency band tuples (left, center, right). This array itself is not very useful, but it can be passed as a parameter to one of the methods that generate the frequency response of a particular shape:
@@ -67,7 +93,38 @@ var filterbank3 = FilterBanks.BiQuad(fftSize, samplingRate, criticalBands);
 var filterbank4 = FilterBanks.Rectangular(fftSize, samplingRate, octaveBands);
 ```
 
-Gammatone filter bank does not follow the general scheme described above. There's no method for generating frequency ERB-bands. Instead all frequency responses are generated at once like this:
+There are actually two additional optional parameters in each of the methods above:
+
+- ```VtlnWarper``` object
+- Frequency scaler (function)
+
+Implementation of *VTLN (Vocal Tract Length Normalization)* is similar to Kaldi. [Read more about it here](https://kaldi-asr.org/doc/feat.html#feat_vtln).
+
+Although filterbank *center frequencies* are computed on the scale specified by user (e.g., Mel), the filterbank *weights*, by default, are computed on Herz scale. This is how Librosa works, for example. Unlike Librosa, Kaldi and HTK frameworks compute weights on Mel scale, so the final weights will be slightly different (quite close, though). You can specify ```Func<double, double>``` (frequency scaler / mapper) to map frequency in Hz to any other value during weighting.
+
+For most widely used conversions there are ready-to-use mappers in ```NWaves.Util.Scale``` static class:
+
+- ```Scale.HerzToMel```
+- ```Scale.HerzToBark```
+- ```Scale.HerzToMelSlaney```
+- ```Scale.HerzToBarkSlaney```
+- ```Scale.HerzToErb```
+- ```Scale.FreqToPitch```
+
+```C#
+
+// VTLN warp factor = 0.85:
+var vtln = new VtlnWarper(0.85, 0, 200, 7200, 8000);
+
+// Kaldi, HTK:
+var filterbank = FilterBanks.Triangular(fftSize, samplingRate, melBands, vtln, Scale.HerzToMel);
+
+// Librosa:
+var filterbank = FilterBanks.Triangular(fftSize, samplingRate, melBands);
+
+```
+
+Gammatone filter bank does not follow the general scheme described above. There's no method for generating frequency ERB-bands. Instead, all frequency responses are generated at once like this:
 
 ```C#
 var filterbank = FilterBanks.Erb(filterCount, fftSize, samplingRate, lowFreq, highFreq);
@@ -76,6 +133,13 @@ var filterbank = FilterBanks.Erb(filterCount, fftSize, samplingRate, lowFreq, hi
 Gammatone filterbank is calculated as described here:
 
 [Malcolm Slaney (1998) "Auditory Toolbox Version 2", Technical Report #1998-010, Interval Research Corporation, 1998](https://engineering.purdue.edu/~malcolm/interval/1998-010/)
+
+Similarly, there are methods returning Slaney's mel filterbank and bark filterbank in one line:
+
+```C#
+var melbank = FilterBanks.MelBankSlaney(filterCount, fftSize, samplingRate, lowFreq, highFreq);
+var barkbank = FilterBanks.BarkBankSlaney(filterCount, fftSize, samplingRate, lowFreq, highFreq);
+```
 
 ***
 
@@ -89,13 +153,16 @@ float[] bandEnergies = new float [filterCount];
 Filterbanks.Apply(filterbank, spectrum, bandEnergies);
 ```
 
-```ApplyAndLog()``` is very similar method, except that for each total energy it calculates log10(energy):
+There are also few similar methods that post-process filtered spectra:
 
 ```C#
 Filterbanks.ApplyAndLog(filterbank, spectrum, bandEnergies);
+Filterbanks.ApplyAndLog10(filterbank, spectrum, bandEnergies);
+Filterbanks.ApplyAndToDecibel(filterbank, spectrum, bandEnergies);
+Filterbanks.ApplyAndPow(filterbank, spectrum, bandEnergies, 0.33);
 ```
 
-This method is used in MFCC-like feature extractors.
+These methods are used in MFCC-like feature extractors and you can choose what post-processing scheme should be applied in particular case. [Read more about it here](https://github.com/ar1st0crat/NWaves/wiki/Feature-extractors#mfccpncc).
 
 Finally, there's overloaded method ```Apply()``` for spectrograms (collections of spectra). Spectrogram is of any type ```IList<float[]>```.
 
