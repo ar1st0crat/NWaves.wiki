@@ -1,17 +1,26 @@
 Currently, the following basic digital transforms are implemented:
 
-- Fast Fourier Transform (FFT)
-- Short-Time Fourier Transform (STFT)
-- Discrete Cosine Transform (type I-IV)
-- Hartley Transform
-- Mellin Transform
-- Cepstral Transform
-- Hilbert Transform
-- Goertzel algorithm for evaluation of one particular FFT term
+- [Complex Fast Fourier Transform (FFT)](#fft-transformers)
+- [Real Fast Fourier Transform (RealFFT)](#fft-transformers)
+- [Short-Time Fourier Transform (STFT)](#short-time-fourier-transform)
+- [Window functions](#window-functions)
+- [Fast Wavelet Transform (FWT)](#fast-wavelet-transform)
+- [Discrete Cosine Transform (type I-IV)](#dct-transformers)
+- [Cepstral Transform](#cepstral-transformer)
+- [Hartley Transform](#hartley-transformer)
+- [Mellin Transform](#mellin-transformer)
+- [Hilbert Transform](#hilbert-transformer)
+- [Goertzel algorithm for evaluation of one particular FFT term](#goertzel-algorithm)
+
+Also read this:
+- [Efficient spectral processing](#efficient-spectral-processing)
+- [64-bit FFT](#64-bit-fft)
 
 Note, the implementation of algorithms is far from optimized. Nevertheless, even on humble modern hardware the overall speed of transforms allows performing a lot of useful things without significant or noticeable delays. And who says that it's the last version of NWaves? 😃 There's always a place for optimizations, and corresponding PRs are very welcome.
 
 The FFT code is conventional decimation radix-2 FFT algorithm (O(Nlog(N))). Hence, direct/inverse FFT requires the length of input data to be a power of 2, otherwise exception will be thrown.
+
+The FWT is coded according to classic Mallat decomposition / reconstruction algorithm.
 
 Implementation of DCT I-IV transformers is straightforward (O(N^2)), since so far it's used only in MFCC-like algorithms where small array sizes are involved.
 
@@ -19,7 +28,14 @@ Other transforms are based on FFT, so their performance is conditioned by the pe
 
 For each transform there's a corresponding transformer object. Each transformer object has ```Direct()``` and ```Inverse()``` methods.
 
-#### Complex FFT transformer
+#### FFT transformers
+
+There are two classes providing FFT functionality:
+
+- ```Fft``` - FFT for complex input
+- ```RealFft``` - FFT for real input
+
+They give same results for real inputs. Most likely, you'll be working with real inputs, so in most practical cases ```RealFft``` **should be preferred**, since it performs significantly faster (about 25-35% gain). As of ver.0.9.2 all feature extractors, convolvers and filters use ```RealFft``` objects under the hood for computations.
 
 The only parameter in ```Fft``` constructor is the size of FFT (that should be power of 2, as mentioned above). Both direct and inverse transforms are performed in-place on arrays of real and imaginary parts of samples. If the length of data differs from specified size of ```Fft``` object, exception will be thrown.
 
@@ -38,7 +54,40 @@ fft.Direct(real, imag);
 fft.Inverse(real, imag);
 ```
 
-In some cases it's better to work directly with ```real``` and ```imag``` arrays (see Phase Vocoder code). But often what we need is to compute some real-valued post-processed results of complex FFT, like magnitude spectrum or power spectrum:
+```RealFft```'s analogous methods have slightly different prototypes. The following illustration explains the difference:
+
+```
+    Fft direct  : complex -> complex
+RealFft direct  : real    -> complex
+    Fft inverse : complex -> complex
+RealFft inverse : complex -> real
+```
+
+So the code given above would change to:
+
+```C#
+
+var fft = new RealFft(1024);
+
+// in-place FFT: real  ->   (real, imag)
+fft.Direct(real, real, imag);
+
+// ...do something with real and imaginary parts of the spectrum...
+
+// in-place IFFT: (real, imag)  ->   real
+fft.Inverse(real, imag, real);
+
+
+// if original array must be preserved, another block can be used for output:
+
+fft.Direct(input, outRe, outIm);
+fft.Direct(outRe, outIm, output);
+
+```
+
+All other functions in ```Fft``` and ```RealFft``` classes are completely identical.
+
+In some cases it's OK to work directly with ```real``` and ```imag``` arrays (see the code of Phase Vocoder and its variations). But often what we need is to compute some real-valued post-processed results of complex FFT, like magnitude spectrum or power spectrum:
 
 ```C#
 var magnitudeSpectrum = 
@@ -75,18 +124,47 @@ Fft.Shift(array);
 #### Short-Time Fourier Transform:
 
 ```C#
-var stft = new Stft(800, 512, WindowTypes.Hamming, 1024);
+var stft = new Stft(1024, 250);
 var timefreq = stft.Direct(signal);
 var reconstructed = stft.Inverse(timefreq);
 ```
 
-The first parameter in the constructor is the window size (it may be less than FFT size and doesn't have to be a power of 2). The second parameter is the hop size. The third parameter is the type of a window function. The fourth parameter is the size of FFT that is calculated by default as the nearest power of 2 to window size.
+The first parameter in the constructor is the window size (_actually, it may be less than FFT size and doesn't have to be a power of 2, however in ver.0.9.2 only windowSize = fftSize is allowed because of a little bug which will be fixed in newer versions; anyway, it's not crucial since usually there's no need to make windowSize not equal to fftSize in STFT_). The second parameter is the hop size that can be any arbitrary positive value. The third parameter is the type of a window function. By default Hann window is used due to its "good" mathematical properties, so don't change it unless you do some exotic processing. The fourth parameter is the size of FFT that is calculated by default as the nearest power of 2 to window size.
 
 The result of direct STFT has type ```List<Tuple<float[], float[]>>```, i.e. collection of spectra. Each spectrum is represented with two arrays containing real and imaginary parts of spectral components. This collection contains all necessary data for inverse STFT. Often this information is redundant, and we need to evaluate only the so called *spectrogram* of a signal which is essentially a sequence of power spectra. In this case we'd use the ```Spectrogram``` method that returns simply the ```List<float[]>```:
 
 ```C#
 var stft = new Stft(512, 256);
 var spectrogram = stft.Spectrogram(signal);
+```
+
+Sometimes it's convenient to work with STFT results in Magnitude-Phase form:
+
+```C#
+var stft = new Stft(1024, 250);
+var magPhase = stft.MagnitudePhaseSpectrogram(signal);
+
+// magnitudes and phases in the first frame:
+
+float[] magnitudes = magPhase[0].Magnitudes;
+float[] phases = magPhase[0].Phases;
+
+// magPhase is of type MagnitudePhaseList:
+
+//    public struct MagnitudePhaseList
+//    {
+//        public List<float[]> Magnitudes { get; set; }
+//        public List<float[]> Phases { get; set; }
+//    }
+
+```
+
+Samples can be reconstructed from Magnitude-Phase:
+
+```C#
+
+float[] reconstructed = stft.ReconstructMagnitudePhase(magPhase);
+
 ```
 
 #### Window functions
@@ -155,31 +233,114 @@ samples.ApplyWindow(WindowTypes.Blackman);  // 4) window samples will be created
 
 ```
 
-#### DCT transformers:
+#### Fast Wavelet Transform
+
+Doing FWT is easy as this:
+
+```C#
+
+var input = new float[192];   // fill it with values
+var output = new float[192];
+
+var fwt = new Fwt(192, new Wavelet("db5"));
+
+fwt.Direct(input, output);
+fwt.Inverse(output, input);
+
+```
+
+FWT is compliant with pyWavelets/MATLAB given that signal extension mode is set there to 'periodization'/'ppd'.
+
+FWT constructor accepts two parameters: FWT size and the ```Wavelet``` object. The size should not be necessarily a power of 2. However, currently, it must guarantee that at the given level of wavelet decomposition, the block of samples will have even size. Otherwise, no exception will be thrown but the results will be incorrect. The power-of-2 size guarantees that arrays will always have even size.
+
+```C#
+
+var fwt = new Fwt(108, new Wavelet("db5"));
+
+var maxLevel = fwt.MaxLevel(108);  // maxLevel = 3
+
+// 108 samples ->   54 samples + 54 samples
+
+fwt.Direct(input, output, 1);     // only first level, OK
+fwt.Inverse(output, input, 1);    // only first level, OK
+
+// ============================ or ===================================
+
+// level1:  108 samples (even) ->   54 samples + 54 samples
+// level2:  54 samples  (even) ->   27 samples + 27 samples
+
+fwt.Direct(input, output, 2);     // only two levels, OK
+fwt.Inverse(output, input, 2);    // only two levels, OK
+
+// ============================ or ===================================
+
+// level1:  108 samples (even) ->   54 samples + 54 samples
+// level2:  54 samples  (even) ->   27 samples + 27 samples
+// level3:  27 samples  (odd)  ->   13 samples + 14 samples
+
+fwt.Direct(input, output, 3);   // at the third level results are incorrect
+fwt.Inverse(output, input, 3);  // at the third level results are incorrect
+
+```
+
+Wavelets are represented with class ```Wavelet```:
+
+```C#
+
+var w = new Wavelet(WaveletFamily.Symlet, 7);
+// or
+var w = new Wavelet("sym7");
+
+var name = w.Name;     // "sym7"
+var length = w.Length; // 14
+var loD = w.LoD;       // { 0,002681815, -0,001047385, -0,0126363, ... }
+var hiD = w.HiD;       // { ... }
+var loR = w.LoR;       // { ... }
+var hiR = w.HiR;       // { ... }
+
+```
+
+Supported wavelets are:
+
+ - Haar ("haar")
+ - Daubechies ("db1", "db2", "db3", ..., "db20")
+ - Symlet ("sym2", "sym3", "sym4", ..., "sym20")
+ - Coiflet ("coif1", "coif2", "coif3", "coif4", "coif5")
+
+#### DCT transformers
+
+There are several different well-known DCTs. In NWaves DCTs of type I-IV are implemented. They are fully compliant with scipy/MATLAB equivalents. DCT classes implement three methods of ```IDct``` interface:
+
+- Direct
+- Inverse
+- DirectNorm (normalized DCT)
 
 ```C#
 var input = new float[20];  // fill it with values
-var output = new float[12];
+var output = new float[12]; // take only 12 compressed values
 
-var dct1 = new Dct1(20, 12);  // type I
+var dct1 = new Dct1(20);    // type I
 dct1.Direct(input, output);
+dct1.DirectNorm(input, output);
 dct1.Inverse(output, input);
 
-var dct2 = new Dct2(20, 12);  // type II
+var dct2 = new Dct2(20);   // type II
 dct2.Direct(input, output);
+dct2.DirectNorm(input, output);
 dct2.Inverse(output, input);
 
-// normalized DCT-II (used in PNCC algorithm):
-dct2.DirectN(input, output)
-
-var dct3 = new Dct3(20, 12);  // type III
+var dct3 = new Dct3(20);   // type III
 dct3.Direct(input, output);
+dct3.DirectNorm(input, output);
 dct3.Inverse(output, input);
 
-var dct4 = new Dct4(20, 12);  // type IV
+var dct4 = new Dct4(20);   // type IV
 dct4.Direct(input, output);
+dct4.DirectNorm(input, output);
 dct4.Inverse(output, input);
 ```
+
+For large arrays DCT can be computed more efficiently via FFT.
 
 #### Hartley transformer
 
@@ -245,20 +406,34 @@ var err = mellinSpectrum1.Zip(mellinSpectrum2, (s1, s2) => Math.Abs(s1 - s2)).Su
 #### Cepstral transformer:
 
 ```C#
-var ct = new CepstralTransform(20, fftSize: 512);
-var cepstrum = ct.Direct(signal);
-var powerCepstrum = ct.Direct(signal, power: true);
+
+var ct = new CepstralTransform(20, fftSize: 512, logBase: 10);
+
+var delay = ct.Direct(signal, cceps);  // direct complex cepstrum:  signal -> cceps
+ct.Inverse(cceps, signal, delay);      // inverse complex cepstrum: cceps -> signal
+
+ct.RealCepstrum(signal, rceps);        // real cepstrum:  signal -> rceps
+ct.PowerCepstrum(signal, pceps);       // power cepstrum: signal -> pceps
+ct.PhaseCepstrum(signal, hceps);       // phase cepstrum: signal -> hceps
+
 ```
 
-The first parameter in the constructor of ```CepstralTransform``` is the number of cepstral coefficients. The second parameter is the size of FFT that will be used to compute cepstrum.
+The first parameter in the constructor of ```CepstralTransform``` is the number of cepstral coefficients. The second (optional) parameter is the size of FFT that will be used to compute cepstrum. The third (optional) parameter is the base of logarithm (by default it's ```Math.E```, i.e. natural logarithm is used for computations).
 
-Cepstrum is calculated according to formula:
+The results are compliant with output of MATLAB functions ```cceps/icceps``` and ```rceps```.
 
-![img](http://latex.codecogs.com/svg.latex?real%5Cleft%5C%7BIFFT%5Cleft%5C%7Blog_%7B10%7D%5Cleft%5C%7BFFT%28x%29%5Cright%5C%7D%5Cright%5C%7D%5Cright%5C%7D)
+Complex cepstrum is calculated according to formula:
 
-Power cepstrum is calculated according to formula:
+![img](http://latex.codecogs.com/svg.latex?Real%5Cleft%20%5C%7B%20IFFT%28%5Clog%28%7CFFT%28x%29%7C%29%2Bphase%5C_unwrapped%29%29%20%5Cright%20%5C%7D)
 
-![img](http://latex.codecogs.com/svg.latex?%5Cleft%7C%5Cleft%5C%7BIFFT%5Cleft%5C%7Blog_%7B10%7D%5Cleft%5C%7BFFT%28x%29%5Cright%5C%7D%5Cright%5C%7D%5Cright%7C%5E2)
+Phase unwrapping is quite tricky and differs from standard ```MathUtils.Unwrap```. Also, the ```delay``` parameter arises from this. [Read more about it here](https://www.mathworks.com/help/signal/ref/cceps.html).
+
+Real cepstrum is computed similarly, with the term ```phase_unwrapped``` discarded.
+
+Power cepstrum is calculated from real cepstrum as: ```power = 4 * real ^ 2```.
+
+Phase cepstrum is calculated from complex cepstrum as: ```phase = (complex_cepstrum - reversed_complex_cepstrum) ^ 2```.
+
 
 #### Hilbert transformer:
 
@@ -295,6 +470,9 @@ Complex secondFftTerm = new Goertzel(8).Direct(array, 2);
 In previous cases the result of each transform was a newly created object of the ```DiscreteSignal``` class. If the sequence of blocks must be processed then it's better to work with reusable arrays in memory (all output and intermediate results will be stored in reusable arrays, i.e. there will be *no* unnecessary memory allocations):
 
 ```C#
+
+var fft = new RealFft(1024);
+
 var spectrum = new float[1024];
 var cepstrum = new float[20];
 
@@ -319,10 +497,12 @@ Hence, the following code is the best for spectral analysis and widely used in m
 // for extension method FastCopyTo() 
 using NWaves.Utils;
 
-var fft = new Fft(512);
-var window = Window.Blackman(512);
-var spectrum = new float[512];
-var block = new float[512];
+var fftSize = 512;
+
+var fft = new RealFft(fftSize);
+var window = Window.Blackman(fftSize);
+var block = new float[fftSize];
+var spectrum = new float[fftSize / 2 + 1];
 
 // loop:
 
@@ -341,7 +521,7 @@ for (var pos = 0; pos + fftSize < signal.Length; pos += hopSize)
 
 #### 64-bit FFT
 
-In filter design and analysis we're dealing with *doubles* (64 bit). Therefore, 64-bit version of FFT was added to library. It can be used just like its 32-bit counterpart, however, only ```Direct()``` and ```Inverse``` methods are available:
+In filter design and analysis we're dealing with *doubles* (64 bit). Therefore, 64-bit version of complex FFT was added to library. It can be used just like its 32-bit counterpart, however, only ```Direct()``` and ```Inverse``` methods are available:
 
 ```C#
 // for extension method ToDoubles() 
