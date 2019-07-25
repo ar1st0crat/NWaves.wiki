@@ -357,9 +357,9 @@ Constructor parameters are:
 // each sample in filtered spectrogram is post-processed based on itself (h) and
 // the corresponding sample (p) of alternative spectrogram:
 
-float BinaryMask(float h, float p) =>  { return h > p ? 1 : 0; }
-float WienerMask1(float h, float p) => { return h + p > 1e-10 ? h / (h + p) : 0; }
-float WienerMask2(float h, float p) => { return h + p > 1e-10 ? h * h / (h * h + p * p) : 0; }
+float BinaryMask(float h, float p)  =>  h > p ? 1 : 0;
+float WienerMask1(float h, float p) =>  h + p > 1e-10 ? h / (h + p) : 0;
+float WienerMask2(float h, float p) =>  h + p > 1e-10 ? h * h / (h * h + p * p) : 0;
 
 ```
 
