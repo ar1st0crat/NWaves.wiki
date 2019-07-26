@@ -1,26 +1,27 @@
 1) [Feature extractors](#feature-extractors)
-2) [Pre-processing](#pre-processing)
-3) [Post-processing](#post-processing)
-4) [Serialization](#serialization)
-5) [Time-domain feature extractor](#time-domain-feature-extractor)
-6) [Spectral feature extractor](#spectral-feature-extractor)
-7) [Pitch](#pitch)
-8) [MPEG-7 feature extractor](#mpeg-7-feature-extractor)
-9) [Filterbank extractor](#filterbankextractor)
-10) [MFCC/PNCC](#mfccpncc)
-11) [LPC/LPCC](#lpclpcc)
-12) [PLP](#plpextractor)
-13) [Wavelet extractor](#waveletextractor)
-14) [AMS](#ams)
-15) [Creating your own feature extractor](#creating-your-own-feature-extractor)
+2) [Best practices](#best-practices)
+3) [Pre-processing](#pre-processing)
+4) [Post-processing](#post-processing)
+5) [Serialization](#serialization)
+6) [Time-domain feature extractor](#time-domain-feature-extractor)
+7) [Spectral feature extractor](#spectral-feature-extractor)
+8) [Pitch](#pitch)
+9) [MPEG-7 feature extractor](#mpeg-7-feature-extractor)
+10) [Filterbank extractor](#filterbankextractor)
+11) [MFCC/PNCC](#mfccpncc)
+12) [LPC/LPCC](#lpclpcc)
+13) [PLP](#plpextractor)
+14) [Wavelet extractor](#waveletextractor)
+15) [AMS](#ams)
+16) [Creating your own feature extractor](#creating-your-own-feature-extractor)
 
 ### Feature extractors
 
 All feature extractors are inherited from abstract class ```FeatureExtractor```. It's relatively complex, so first we'll consider only the most important part. The rest will be discussed in section [Creating your own feature extractor](#creating-your-own-feature-extractor).
 
-Each feature extractor has method ```ComputeFrom()``` that takes ```float[]``` array or ```DiscreteSignal``` as input (and optionally starting and ending positions for analysis). Extractors can and must be reused: create extractor object once and call ```ComputeFrom()``` or ```ProcessFrame()``` method every time there's a new portion of data and new features should be calculated.
+Each feature extractor has two methods for computations: 1) ```ComputeFrom()``` that takes ```float[]``` array or ```DiscreteSignal``` as input (and optionally starting and ending positions for analysis) and 2) ```ProcessFrame()``` that takes ```float[]``` array representing one frame as input and returns ```float[]``` array of computed features in this frame. Extractors can and must be reused: create extractor object once and call ```ComputeFrom()``` or ```ProcessFrame()``` method every time there's a new portion of data and new features should be calculated.
 
-All feature extractors decompose signal or array of samples into sequence of frames with certain hop. So in constructor of any feature extractor at least (1) sampling rate, (2) frame duration and (3) hop duration (in seconds) must be specified.
+```ComputeFrom()``` method decomposes signal or array of samples into sequence of frames with certain hop. So in constructor of any feature extractor at least (1) sampling rate, (2) frame duration and (3) hop duration (in seconds) must be specified.
 
 Properties:
 
@@ -50,7 +51,7 @@ var mfccVectors = mfccExtractor.ComputeFrom(signal);
 // process only one frame:
 float[] features = mfccExtractor.ProcessFrame(block);
 
-// let's say we have some samples from external source
+// let's say we got some more samples from external source;
 // process them with same extractor
 // (for demo, let's also ignore first 100 samples):
 
@@ -88,6 +89,145 @@ Feature extractors can be parallelizable, i.e. they can create their internal cl
 var lpcExtractor = new LpcExtractor(signal.SamplingRate, 16, 0.032, 0.015);
 var lpcVectors = lpcExtractor.ParallelComputeFrom(signal);
 ```
+
+### Best practices
+
+Actually, I'm not quite sure about it yet :-), and maybe extractors will be redesigned in the future.
+
+In case of *offline* processing everything is simple: just call ```ComputeFrom()``` or ```ParallelComputeFrom()``` method. Say, you need to extract MFCC features from the set of files and save them to csv files. You can do it like this:
+
+```C#
+
+var i = 1;
+foreach (var filename in filenames)
+{
+    DiscreteSignal signal;
+
+    using (var stream = new FileStream(filename, FileMode.Open))
+    {
+         var waveFile = new WaveFile(stream);
+         signal = waveFile[Channels.Left];
+    }
+
+    // if files are big, let's parallelize computations:
+    var mfccVectors = mfccExtractor.ParallelComputeFrom(signal);
+
+    using (var csvFile = new FileStream($"{i}.csv", FileMode.Create))
+    {
+        var serializer = new CsvFeatureSerializer(mfccVectors, header);
+        await serializer.SerializeAsync(csvFile);
+    }
+
+    i++;
+}
+```
+
+In case of *online* processing different options arise depending on how exactly audiodata gets to your program. You can still use ```ComputeFrom()``` method. If portions of incoming data are relatively small or if it makes sense to process each frame separately then call ```ProcessFrame()``` method. Also, this method ignores the time position of a frame, since it returns only array of computed features.
+
+In both cases you should keep in mind that in general not all data will be processed by the extractor. Often it's not a problem - ending part can be simply skipped (lost). But if every sample should be accounted for then you'll have to save ending part to temporary array and then add it to the beginning of a new portion of data manually. Let's illustrate:
+
+```
+frameSize: 12
+hopSize:   6
+
+signal: ssssssssssssssssssssssssxxxx    (portion 1)
+
+frames: ssssssssssss                    (frame 1 is processed)
+              ssssssssssss              (frame 2 is processed)
+                    ssssssssssss        (frame 3 is processed)
+                          ssssssxxxx??  <- this frame will not be processed
+                                           because it needs 2 non-existing samples
+
+So there are 4 samples (xxxx) which were ignored in portion 1 of data.
+
+signal: ssssssssssssssssssssssssssss     (portion 2)
+ 
+Now we can process this new portion as it is or prepend it with xxxx:
+
+signal: xxxxssssssssssssssssssssssssssss (portion 2)
+
+```
+
+Code for the case when non-processed samples are simply ignored:
+
+```C#
+
+// there'll be some analog of this function in particular technology:
+
+void GotNewAudioData(float[] data)
+{
+    mfccVectors.AddRange(mfccExtractor.ComputeFrom(data));
+}
+
+List<FeatureVector> mfccVectors = new List<FeatureVector>();
+
+```
+
+Possible code for the case when non-processed samples are added to buffer:
+
+```C#
+
+void GotNewAudioData(float[] data)
+{
+    // copy data to temp buffer;
+    // don't touch first samples saved at previous iteration
+    data.FastCopyTo(tempBuf, data.Length, 0, skippedCount);
+
+    var currentLength = data.Length + skippedCount;
+
+    var newVectors = mfccExtractor.ComputeFrom(tempBuf, 0, currentLength);
+    mfccVectors.AddRange(newVectors);
+
+    // estimate number of non-processed samples:
+    skippedCount = currentLength - mfccExtractor.FrameSize
+                                 - (newVectors.Count - 1) * mfccExtractor.HopSize;
+
+    // and copy these last samples to temp buf:
+    if (skippedCount > 0)
+    {
+        data.FastCopyTo(tempBuf, skippedCount, data.Length - skippedCount);
+    }
+}
+
+List<FeatureVector> mfccVectors = new List<FeatureVector>();
+
+float[] tempBuf = new float[LargeEnoughSize]; // each portion of data should not exceed this size
+int skippedCount = 0;
+
+```
+
+Process frame:
+
+```C#
+
+void GotNewAudioData(float[] data)
+{
+    var features = mfccExtractor.ProcessFrame(data);
+    // ...
+}
+
+
+// IMPORTANT!
+// Extractors don't to pre-emphasis and windowing in ProcessFrame() method
+// even if you've specified corresponding parameters in extractor's constructor!
+// Pre-processing of each frame (if it's needed) in this case must be done manually.
+
+void GotNewAudioData(float[] data)
+{
+    preFilter.Process(data, data);
+    data.ApplyWindow(window);
+
+    var features = mfccExtractor.ProcessFrame(data);
+    // ...
+}
+
+var window = Window.OfType(WindowTypes.Hamming, frameSize);
+var preFilter = new PreEmphasisFilter(0.97);
+
+```
+
+Also, some extractors have state (PNCC/SPNCC and PLP with RASTA coeff > 0), so don't forget to reset them when you start processing new sequence of data. All other extractors are stateless so no need to worry about resetting them.
+
 
 ### Pre-processing
 
@@ -565,7 +705,7 @@ Full list of constructor parameters:
 - ```double lowFreq``` (0 by default, filter bank lower frequency)
 - ```double highFreq``` (samplingRate / 2 by default, filter bank upper frequency)
 - ```int fftSize``` (by default 0, i.e. it will be calculated automatically as the closest power of 2 to FrameSize)
-- ```float[] filterbank``` (by default ```null```, i.e. filterbank will be generated from parameters above)
+- ```float[][] filterbank``` (by default ```null```, i.e. filterbank will be generated from parameters above)
 - ```int lifterSize``` (22 by default)
 - ```double preEmphasis``` (positive pre-emphasis coefficient, by default 0 - no pre-emphasis)
 - ```bool includeEnergy``` (replace first coefficient with frame energy, false by default)
@@ -606,7 +746,7 @@ var bfccExtractor = new MfccExtractor(sr, 13, filterbank: barkbank, preEmphasis:
 var bfccVectors = bfccExtractor.ParallelComputeFrom(signal);
 ```
 
-Still, manual configuration of filter banks can be very annoying and error-prone. There are two basic standards in MFCC computations: **MFCC FB-24** (HTK, Kaldi) and **MFCC-FB40** (Slaney's Auditory Toolbox, Librosa). Luckily, there are two ```MfccExtractor``` subclasses in NWaves created just for that: ```MfccExtractorHtk``` and ```MfccExtractorSlaney```. These extractors were thoroughly tested against HTK and librosa, and they give similar results (there are some minor discrepancies, though).
+Still, manual configuration of filter banks can be very annoying and error-prone. There are two basic standards in MFCC computations: **MFCC-FB24** (HTK, Kaldi) and **MFCC-FB40** (Slaney's Auditory Toolbox, Librosa). Luckily, there are two ```MfccExtractor``` subclasses in NWaves created just for that: ```MfccExtractorHtk``` and ```MfccExtractorSlaney```. These extractors were thoroughly tested against HTK and librosa, and they give similar results (there are some minor discrepancies, though).
 
 For constructing both of these objects you need to specify only the basic parameters of filterbanks, and their weights will be created then automatically:
 
@@ -616,8 +756,11 @@ For constructing both of these objects you need to specify only the basic parame
 var mfccHtk = new MfccExtractorHtk(16000, 13, filterbankSize: 26, lowFreq: 200, highFreq: 6000);
 var mfccSlaney = new MfccExtractorSlaney(16000, 13, lowFreq: 200);
 
-// if highFreq is not specified then it's automatically set to samplingRate / 2
 ```
+
+### FilterbankExtractor
+
+MFCC and PNCC extractors process signal using filter banks, post-process the resulting spectra and compress them using DCT. Sometimes, this last step is unnecessary and we're interested only in processed spectra. ```FilterbankExtractor``` was added to NWaves exactly for this purpose. It's just a ```MfccExtractor``` without DCT step.
 
 ### LPC/LPCC
 
@@ -638,6 +781,69 @@ Constructor of LPCC extractor has two additional parameters:
 ```C#
 var lpcExtractor = new LpcExtractor(sr, 16, 0.050, 0.020, 0.95);
 var lpccExtractor = new LpccExtractor(sr, 16, 0.050, 0.020, lpcOrder: 8, lifterSize: 20, preEmphasis: 0.95);
+```
+
+There's also a public static class ```Lpc``` with several useful methods:
+
+```C#
+Lpc.EstimateOrder()  // estimate optimal LPC order for a given sampling rate
+Lpc.ToCepstrum()     // convert LPC to LPCC
+Lpc.FromCepstrum()   // convert LPCC to LPC
+Lpc.LevinsonDurbin() // Levinson-Durbin recursion
+Lpc.ToLsf()          // convert LPC to Line Spectral Frequencies
+Lpc.FromLsf()        // convert Line Spectral Frequencies to LPC
+```
+
+### PlpExtractor
+
+This extractor computes Perceptual Linear Prediction coefficients (with optional RASTA filtering). The extractor produces results quite close to HTK version.
+
+The constructor has plenty of parameters:
+
+- ```int samplingRate```
+- ```int featureCount``` (number of PLP coefficients)
+- ```double frameDuration``` (0.0256 seconds by default)
+- ```double hopDuration``` (0.010 seconds by default)
+- ```int lpcOrder``` (order of LPC)
+- ```double rasta``` (coefficient of [RASTA filter](https://github.com/ar1st0crat/NWaves/wiki/Filters#rasta-filter), 0 by default (no filtering))
+- ```int filterbankSize``` (24 by default)
+- ```double lowFreq``` (0 by default, filter bank lower frequency)
+- ```double highFreq``` (samplingRate / 2 by default, filter bank upper frequency)
+- ```int fftSize``` (0 by default, i.e. it will be calculated automatically as the closest power of 2 to FrameSize)
+- ```int lifterSize``` (0 by default, i.e. no liftering)
+- ```double preEmphasis``` (positive pre-emphasis coefficient, by default 0 - no pre-emphasis)
+- ```WindowTypes window``` (by default, ```WindowTypes.Hamming```)
+- ```float[][] filterbank``` (by default ```null```, i.e. filterbank will be generated from parameters above)
+- ```double[] centerFrequencies``` (by default ```null```, i.e. they will be autocomputed)
+
+If rasta coefficient > 0, then the extractor becomes stateful and non-parallelizable.
+
+Filterbank center frequencies are needed by algorithm in order to obtain the equal loudness curve weights.
+
+By default the bark filterbank suggested by M.Slaney is auto-generated, since bark scale was mentioned in original PLP paper (H.Hermansky). In Kaldi and HTK mel bank is applied, so for compliance with their results pass mel filterbank to PLP constructor:
+
+```C#
+var melBands = FilterBanks.MelBands(filterbankSize, fftSize, samplingRate, lowFreq, highFreq);
+var melBank = FilterBanks.Triangular(fftSize, samplingRate, melBands, null, Scale.HerzToMel);
+
+var plpExtractor = new PlpExtractor(samplingRate, ..., filterbank: melBank);
+```
+
+### WaveletExtractor
+
+This extractor simply computes [wavelet coefficients](https://github.com/ar1st0crat/NWaves/wiki/Transforms#fast-wavelet-transform) in each frame. Wavelet name must be specified. Optionally you can set 1) the number of first coefficients that should form the resulting feature vector; 2) FWT level (by default it's autocomputed max possible level); 3) size of FWT (by default it's the nearest power of 2 to frame size).
+
+```C#
+
+var sr = signal.SamplingRate;
+
+var frameDuration = 512.0 / sr;  // compute duration so that frame size = 512
+var hopDuration = 512.0 / sr;
+
+var extractor = new WaveletExtractor(sr, frameDuration, hopDuration, "db5", 64, fwtLevel: 3);
+
+var vectors = extractor.ParallelComputeFrom(signal);
+
 ```
 
 ### AMS
@@ -687,8 +893,7 @@ In order to create new feature extractor, the following steps should be taken:
 
 - Create new class and inherit it from ```FeatureExtractor``` base class
 - In constructor of the newly created class call base constructor with parameters ```samplingRate```, ```frameDuration```, ```hopDuration```, ```preEmphasis``` and ```window```
-- Override ```ProcessFrame()``` method, properties ```FeatureDescriptions``` and ```FeatureCount```
-- Optionally override ```ComputeFrom()``` method
+- Override ```ProcessFrame()``` method, properties ```FeatureDescriptions``` and ```FeatureCount``` (you can also optionally override ```ComputeFrom()``` method for some exotic processing of frame sequences)
 - If the feature extractor can be parallelized, then override ```IsParallelizable``` property (set to true) and ```ParallelCopy``` virtual method. ```ParallelCopy``` must return the clone of current extractor object (with full set of identical parameters) for parallel computations.
 
 For demo, let's write new extractor that computes two values in each frame: maximum and minimum absolute differences between two neighbouring samples.
@@ -700,48 +905,34 @@ public class DeltaStatsExtractor : FeatureExtractor
 
     public override List<string> FeatureDescriptions => new List<string> { "minDelta", "maxDelta" };
 
-    public DeltaStatsExtractor(int samplingRate, double frameDuration, double hopDuration)
-        : base(samplingRate, frameDuration, hopDuration)
+    public DeltaStatsExtractor(int samplingRate,
+                               double frameDuration,
+                               double hopDuration,
+                               double preEmphasis = 0)
+
+        : base(samplingRate, frameDuration, hopDuration, preEmphasis, WindowTypes.Rectangular)
     {
     }
 
-    public override List<FeatureVector> ComputeFrom(float[] samples, int startSample, int endSample)
+    public override float[] ProcessFrame(float[] samples)
     {
-        var featureVectors = new List<FeatureVector>();
+        var minDelta = Math.Abs(samples[1] - samples[0]);
+        var maxDelta = minDelta;
 
-        // feature calculation main loop:
-
-        var i = startSample;
-        while (i + FrameSize < endSample)
+        for (var k = 1; k < FrameSize - 1; k++)
         {
-            var minDelta = Math.Abs(samples[i + 1] - samples[i]);
-            var maxDelta = minDelta;
+            var delta = Math.Abs(samples[k + 1] - samples[k]);
 
-            for (var k = i + 1; k < i + FrameSize - 1; k++)
-            {
-                var delta = Math.Abs(samples[k + 1] - samples[k]);
-
-                if (delta < minDelta) minDelta = delta;
-                if (delta > maxDelta) maxDelta = delta;
-            }
-
-            // add new vector to output sequence
-
-            featureVectors.Add(new FeatureVector
-            {
-                Features = new[] { minDelta, maxDelta },
-                TimePosition = (double) i / SamplingRate
-            });
-
-            i += HopSize;
+            if (delta < minDelta) minDelta = delta;
+            if (delta > maxDelta) maxDelta = delta;
         }
 
-        return featureVectors;
+        return new[] { minDelta, maxDelta };
     }
 
     public override bool IsParallelizable() => true;
 
     public override FeatureExtractor ParallelCopy() =>
-              new DeltaStatsExtractor(SamplingRate, FrameDuration, HopDuration);
+              new DeltaStatsExtractor(SamplingRate, FrameDuration, HopDuration, _preEmphasis);
 }
 ```
