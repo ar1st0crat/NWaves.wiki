@@ -722,7 +722,7 @@ Constructor of PNCC and SPNCC extractors has one additional parameter:
 
 - ```int power``` (by default 15)
 
-If power is set to 0 then the Log10(x) operation will be applied to spectrum before doing DCT-II. Otherwise the operation Pow(x, 1/power) will be applied.
+If power is set to 0 then the Log(x) operation will be applied to spectrum before doing DCT-II. Otherwise the operation Pow(x, 1/power) will be applied.
 
 Since PNCC involves temporal causal filtering, the first M (i.e. 2 by default) vectors will be zero.
 
@@ -764,14 +764,20 @@ var mfccSlaney = new MfccExtractorSlaney(16000, 13, lowFreq: 200);
 The following configs are close analogs of Librosa extractors (2 modes):
 
 ```C#
-// 1) librosa: Htk = False (i.e. Slaney-style)
+// === The difference is in filter banks: ========================================================
+
+// filterbank 1) librosa: Htk = False (i.e. Slaney-style)
 
 var melBank = FilterBanks.MelBankSlaney(filterbankSize, fftSize, samplingRate, lowFreq, highFreq);
 
-// 2) librosa: Htk = True
+// filterbank 2) librosa: Htk = True
 
 var melBands = FilterBanks.MelBands(filterbankSize, fftSize, samplingRate, lowFreq, highFreq);
 var melBank = FilterBanks.Triangular(fftSize, samplingRate, melBands, null, Scale.HerzToMel);
+
+// ================================================================================================
+
+// and the extractor is:
 
 var e = new MfccExtractor(samplingRate,
                           featureCount,
