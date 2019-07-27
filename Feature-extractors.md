@@ -90,6 +90,9 @@ var lpcExtractor = new LpcExtractor(signal.SamplingRate, 16, 0.032, 0.015);
 var lpcVectors = lpcExtractor.ParallelComputeFrom(signal);
 ```
 
+```ParallelComputeFrom``` method has one additional parameter ```parallelThreads```. By default, ```parallelThreads = 0``` which means that all CPU cores will be involved in computations. Under the hood, ```ParallelComputeFrom``` method creates (N-1) *copies* of the current extractor, splits data into N chunks and each copy processes its own chunk (N = number of parallel threads). Thus, the method was introduced mainly for processing long signals; for small arrays it's quite an overhead.
+
+
 ### Best practices
 
 Actually, I'm not quite sure about it yet :-), and maybe extractors will be redesigned in the future.
@@ -208,7 +211,7 @@ void GotNewAudioData(float[] data)
 
 
 // IMPORTANT!
-// Extractors don't to pre-emphasis and windowing in ProcessFrame() method
+// Extractors don't do pre-emphasis and windowing in ProcessFrame() method
 // even if you've specified corresponding parameters in extractor's constructor!
 // Pre-processing of each frame (if it's needed) in this case must be done manually.
 
@@ -757,6 +760,31 @@ var mfccHtk = new MfccExtractorHtk(16000, 13, filterbankSize: 26, lowFreq: 200, 
 var mfccSlaney = new MfccExtractorSlaney(16000, 13, lowFreq: 200);
 
 ```
+
+The following configs are close analogs of Librosa extractors (2 modes):
+
+```C#
+// 1) librosa: Htk = False (i.e. Slaney-style)
+
+var melBank = FilterBanks.MelBankSlaney(filterbankSize, fftSize, samplingRate, lowFreq, highFreq);
+
+// 2) librosa: Htk = True
+
+var melBands = FilterBanks.MelBands(filterbankSize, fftSize, samplingRate, lowFreq, highFreq);
+var melBank = FilterBanks.Triangular(fftSize, samplingRate, melBands, null, Scale.HerzToMel);
+
+var e = new MfccExtractor(samplingRate,
+                          featureCount,
+                          filterbank: melBank,
+                          nonLinearity: NonLinearityType.ToDecibel,
+                          logFloor: 1e-10f, ...);
+```
+
+#### Additional notes
+
+- ```dctType: "2N"``` is applied by default in basically all standards of MFCC. Some authors mention type 3, and it might be the source of confusion because they mean *inverse* DCT-3N which is essentially the *direct* DCT-2N. So actually *direct DCT-2N* is used in MFCC algorithms.
+- ```includeEnergy: true``` means that the first MFCC coefficient will be replaced with ```Log(energy_of_the_frame)```. No flooring techniques are applied for log(energy) in the current version of NWaves, so if the processed block contains *only zeros* the first coefficient will have -∞ value. More on this: https://github.com/ar1st0crat/NWaves/issues/10. Personally I don't think it's a bug but if the current behaviour should be changed please let me know.
+
 
 ### FilterbankExtractor
 
