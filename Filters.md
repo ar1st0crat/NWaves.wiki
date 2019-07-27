@@ -3,20 +3,23 @@ Contents:
 1) [General notes](#general-notes)
 2) [Filter design and analysis](#filter-design-and-analysis)
    1) [Transfer function and difference equation](#transfer-function-and-difference-equation)
-   2) [Design lowpass, highpass, bandpass, bandreject filters](#design-highpass-bandpass-bandreject-filters)
-   3) [Combining filters](#combining-filters)
+   2) [FIR filter design](#fir-filter-design)
+   3) [IIR filter design](#iir-filter-design)
+   4) [Combining filters](#combining-filters)
+   5) [Polyphase filters](#polyphase-filters)
 3) [Filtering](#filtering)
 4) [IIR filters](#iir-filters)
    1) [One pole filters](#one-pole-filters)
    2) [BiQuad filters](#biquad-filters)
    3) [Feedback comb filter](#feedback-comb-filter)
-   4) [Butterworth filter](#butterworth-filter)
-   5) [DC removal filter](#dc-removal-filter)
-   6) [RASTA filter](#rasta-filter)
+   4) [DC removal filter](#dc-removal-filter)
+   5) [RASTA filter](#rasta-filter)
+   6) [Thiran filter](#thiran-filter)
 5) [FIR filters](#fir-filters)
    1) [Moving average filter](#moving-average-filter)
    2) [Feedforward comb filter](#feedforward-comb-filter)
    3) [Pre-emphasis filter](#pre-emphasis-filter)
+   4) [Savitzky-Golay filter](#savitzky-golay-filter)
 6) [Adaptive filters](#adaptive-filters)
 7) [Miscellaneous](#miscellaneous)
    1) [Median filter](#median-filter)
@@ -28,14 +31,14 @@ Contents:
 
 In the most general sense, *Filter*, or *system*, is basically anything that somehow processes an input signal and produces an output signal. Hence, the high-level interfaces for filters are very generic:
 
-- IFilter:
-    - ApplyTo(signal)
-- IOnlineFilter:
-    - Process(sample)
-    - Reset()
-- additional methods (IFilterExtensions):
-    - Process(inBuffer, outBuffer, length, startPos, endPos)
-    - Process(signal)
+- ```IFilter```:
+    - ```ApplyTo(signal)```
+- ```IOnlineFilter```:
+    - ```Process(sample)```
+    - ```Reset()```
+- additional methods (```IFilterExtensions```):
+    - ```Process(inBuffer, outBuffer, length, startPos, endPos)```
+    - ```Process(signal)```
 
 ```IFilter``` interface defines the contract for *offline* filter, whereas ```IOnlineFilter``` defines the contract for *online* filter. The term 'offline' means that the filtering routine accepts entire signal, processes it and returns the entire signal as well (```ApplyTo()``` method). Online filters, on the other hand, allow processing sample after sample (returning each new sample immediately). Usually they maintain some state under the hood, and this state can be reset (```Reset()``` method).
 
@@ -49,19 +52,39 @@ The former category is ubiquitous and theoretically well-studied. The latter is 
 
 Linearity of a filter means that it produces the linear combination of output signals in response to a linear combination of input signals, and the form of this combination doesn't change. If the useful property of *time invariance* also holds (i.e. time shift of input signal leads to the same time shift of the output signal), then linear filter is called an **LTI filter**.
 
-LTI filters are represented with abstract class ```LtiFilter```.
+LTI filters are represented with abstract class ```LtiFilter```. It inherits both interfaces ```IFilter``` / ```IOnlineFilter``` and adds an abstract property for *transfer function*:
 
-Main concepts related to LTI filters are:
+```C#
+    /// <summary>
+    /// Base class for all kinds of LTI filters.
+    /// 
+    /// Provides abstract TransferFunction property
+    /// and leaves methods ApplyTo() and Process() abstract.
+    /// </summary>
+    public abstract class LtiFilter : IFilter, IOnlineFilter
+    {
+        /// <summary>
+        /// Transfer function.
+        /// 
+        /// It's made abstract as of ver.0.9.2 to allow subclasses using memory more efficiently.
+        /// It's supposed that subclasses will generate TransferFunction object on the fly from filter coeffs
+        /// OR aggregate it in internal field (only if it was set specifically from outside).
+        /// 
+        /// The example of the latter case is when we really need double precision for FDA
+        /// or when TF was generated from precomputed poles and zeros.
+        /// 
+        /// The general rule is:
+        /// 
+        /// "Use LtiFilter subclasses for FILTERING;
+        ///  Use TransferFunction class for FILTER DESIGN AND ANALYSIS".
+        ///  
+        /// </summary>
+        public abstract TransferFunction Tf { get; protected set; }
 
-- impulse response (```ltiFilter.ImpulseResponse(256)```)
-- frequency response (```ltiFilter.FrequencyResponse(256)```)
-- transfer function (```ltiFilter.Tf```)
+// ...
+```
 
-*Impulse response* is the signal produced by LTI filter in response to a unit impulse signal {1, 0, 0, 0, ...}.
-
-*Frequency response* describes behavior of LTI filter in frequency domain. It can be computed as the FFT of impulse response.
-
-By default the length of calculated impulse and frequency responses is set to 512.
+The transfer function uniquely and completely describes any LTI filter.
 
 ### Filter design and analysis
 
@@ -89,33 +112,102 @@ Transfer function is another representation of an LTI system, where time delay c
 
 So the denominator is the recursive part, and numerator is combined from non-recursive coefficients. The denominator of FIR filters is simply array of one number {1}.
 
-IIR and FIR filters have their own classes in NWaves - ```IirFilter``` and ```FirFilter``` respectively. They inherit from ```LtiFilter``` class, which, in turn, implements interfaces ```IFilter``` and ```IOnlineFilter```. In order to construct them, the corresponding difference equation coefficients must be specified:
+IIR and FIR filters have their own classes in NWaves - ```IirFilter``` and ```FirFilter``` respectively. They inherit from ```LtiFilter``` class. 
+
+There are two ways to construct them:
+
+- specify ```TransferFunction``` object
+- specify filter coefficients as arrays
+
+The difference is important: in the first case filter object will aggregate TF object; in the second case the internal reference to TF will always be null and calling ```Tf``` property will create ```TransferFunction``` object on the fly from filter coefficients.
+
+The reason of this design decision is (in short): ```FirFilter``` / ```IirFilter``` classes are used only for filtering. Everything related to filter design & analysis as of ver.0.9.2 is concentrated in ```TransferFunction``` class. Prior to ver.0.9.2 FDA responsibilities were somewhat mixed between filters and TF (for example, the ```FrequencyResponse()``` method was part of filters and not TF, although this concept is related to FDA, not to filtering process per se).
+
+Prior to ver.0.9.2 filter objects contained arrays of both 32-bit and 64-bit coefficients although filtering was (and still is) done with 32-bit floats and FDA was (and still is) done with 64-bit doubles.
+
+As of ver.0.9.2 filters contain only 32-bit coefficients for filtering and the reference to ```TransferFunction object``` (not null - only if needed). TF objects contain 64-bit numerator / denominator coefficients.
 
 ```C#
-// y[n] = x[n] - 0.2x[n - 1] + 0.6y[n - 1] - 0.8y[n - 2]
 
-var iir = new IirFilter(new[] { 1, -0.2 }, new [] { 1, -0.6, 0.8 });
+var b = new[] { 1, 0.2, -0.3 };
+var a = new[] { 1, 0.9 };
 
-var b = iir.B;             // { 1, -0.2 }
-var a = iir.A;             // { 1, -0.6, 0.8 }
+var filter = new IirFilter(new TransferFunction(b, a));
+var tf = filter.Tf;
+// here the filter stores the reference to TF with 64-bit precision
+// and Tf property returns this reference.
+// If we use this filter only for filtering, then this constructor is redundant
+// and memory inefficient.
 
+var filter = new IirFilter(b, a);
+var tf = filter.Tf;
+// in this case TransferFunction will be generated on the fly
+// from 32-bit floats (so we'll lose precision).
+// Internal Tf object of the filter is still null.
+// Memory efficient, but this filter maybe lacks precision for filter analysis.
+// If we need just to filter data, this is the best solution.
 
+// Note. Filter coeffs are always 32-bit.
+// Although we've passed two arrays of 64-bit doubles they
+// will be cast to floats anyway.
+```
+
+More illustrations:
+
+```C#
+
+// FIR:
 // y[n] = x[n] - 0.2x[n - 1] + 0.6x[n - 2]
 
 var fir = new FirFilter(new [] { 1, -0.2, 0.6 });
 
-var kernel = fir.Kernel;    // { 1, -0.2, 0.6 }
+var kernel = fir.Kernel;       // { 1, -0.2, 0.6 } (floats)
+var kernel = fir.Tf.Numerator; // { 1, -0.2, 0.6 } (doubles but cast from floats)
+
+// IIR:
+// y[n] = x[n] - 0.2x[n - 1] + 0.6y[n - 1] - 0.8y[n - 2]
+
+var iir = new IirFilter(new[] { 1, -0.2 }, new [] { 1, -0.6, 0.8 });
+
+var tf = iir.Tf;
+var b = tf.Numerator;     // { 1, -0.2 }      (doubles but cast from floats)
+var a = tf.Denominator;   // { 1, -0.6, 0.8 } (doubles but cast from floats)
+
+
+// Same IIR:
+// y[n] = x[n] - 0.2x[n - 1] + 0.6y[n - 1] - 0.8y[n - 2]
+
+var trf = new TransferFunction(new[] { 1, -0.2 }, new [] { 1, -0.6, 0.8 });
+var fiir = new IirFilter(trf);
+
+// fiir.Tf = trf (they are the same objects)
+
+var bf = fiir.tf.Numerator;     // { 1, -0.2 }      (doubles)
+var af = fiir.tf.Denominator;   // { 1, -0.6, 0.8 } (doubles)
 
 ```
 
-```TransferFunction``` class:
+Let's take a closer look at the ```TransferFunction``` class:
 
 - tf.Numerator
 - tf.Denominator
+- tf.Gain
+- tf.FrequencyResponse
+- tf.ImpulseResponse
 - tf.GroupDelay()
 - tf.PhaseDelay()
+- tf.Zeros
+- tf.Poles
+- tf.Normalize
 - tf = tf1 + tf2
 - tf = tf1 * tf2
+- tf.ToCsv / tf.FromCsv
+- tf.ZpToTf
+- tf.TfToZp
+
+*Impulse response* is the signal produced by LTI filter in response to a unit impulse signal {1, 0, 0, 0, ...}. By default the length of calculated impulse and frequency responses is set to 512.
+
+*Frequency response* describes behavior of LTI filter in frequency domain. It can be computed as the FFT of impulse response.
 
 Roots of the polynomial in TF numerator are called *zeros*, and roots of the polynomial in TF denominator are called *poles*.
 
@@ -139,9 +231,9 @@ var poles = new ComplexDiscreteSignal(1, new[] { 0.6 },      new[] { 0 });
 var tf2 = new TransferFunction(zeros, poles);
 ```
 
-Note, that in filter design and analysis we operate with *double* precision. Zeros and poles are given as objects of convenient class ```ComplexDiscreteSignal```.
+Zeros and poles are given as objects of convenient class ```ComplexDiscreteSignal```.
 
-```TransferFunction``` class provides static methods ```ZpToTf()``` and ```TfToZp()``` for switching between zero/poles and numerator/denominator coefficients. Note, for root finding the Durand-Kerner algorithm is used, and it becomes numerically unstable if the polynomial order exceeds value about 50.
+```TransferFunction``` class provides static methods ```ZpToTf()``` and ```TfToZp()``` for switching between zero/poles and numerator/denominator coefficients. Note, for root finding the Durand-Kerner algorithm is used, and it becomes numerically unstable if the polynomial order exceeds value about 50. It's an iterative algorithm - you can change max number of iterations if necessary (by default, it's 25000).
 
 ```C#
 var b = TransferFunction.ZpToTf(zeros);
@@ -149,26 +241,29 @@ var a = TransferFunction.ZpToTf(poles);
 
 zeros = TransferFunction.TfToZp(b);
 poles = TransferFunction.TfToZp(a);
+
+var tf = new TransferFunction(b, a);
+tf.CalculateZpIterations = 100000;
+var z = tf.Zeros;
+var p = tf.Poles;
 ```
 
-```GroupDelay()``` and ```PhaseDelay()``` methods evaluate the corresponding characteristics for a given transfer function. Both methods accept the size of FFT as parameter.
-
-All LTI filters have the property ```Tf```. Underlying object is created and filled automatically during filter construction depending on a type of the filter.
+```GroupDelay()``` and ```PhaseDelay()``` methods evaluate the corresponding characteristics for a given transfer function. Both methods accept the size of FFT as parameter (512, by default).
 
 ```C#
 // y[n] = x[n] + 0.5x[n - 1] + 0.2x[n - 2] + 0.8y[n - 1] - 0.3y[n - 2]
 
-var filter = new IirFilter(new [] {1, 0.5, 0.2}, new [] {1, -0.8, 0.3});
+var tf = new TransferFunction(new [] {1, 0.5, 0.2}, new [] {1, -0.8, 0.3});
 
-var zeros = filter.Tf.Zeros;
-var poles = filter.Tf.Poles;
+var zeros = tf.Zeros;
+var poles = tf.Poles;
 
-var gd = filter.Tf.GroupDelay();
-var pd = filter.Tf.PhaseDelay();
+var gd = tf.GroupDelay();
+var pd = tf.PhaseDelay(256);
 
-var impulseResponse = filter.ImpulseResponse();
-var magnitudeResponse = filter.FrequencyResponse().Magnitude;
-var phaseResponse = filter.FrequencyResponse().Phase;
+var impulseResponse = tf.ImpulseResponse(256);
+var magnitudeResponse = tf.FrequencyResponse().Magnitude;
+var phaseResponse = tf.FrequencyResponse().Phase;
 ```
 
 Transfer functions can be combined sequentially and parallelly:
@@ -178,45 +273,141 @@ var tfp = tf1 + tf2;   // parallel combination
 var tfs = tf1 * tf2;   // sequential combination
 ```
 
-#### Design lowpass filter
-
-There are several ways to design lowpass filter using window method:
+FIR filters may have pretty long kernels which, furthermore, may be designed in some external tools like MATLAB or sciPy. Hence, ```TransferFunction``` class provides methods for reading/writing TF numerators and denominators from/to csv files:
 
 ```C#
-var lpFilter1 = DesignFilter.Fir(43, magnitudeResponse);
-var kernel1 = lpFilter1.Tf.Numerator;
+TransferFunction tf;
 
-var lpFilter2 = DesignFilter.Fir(43, magnitudeResponse, phaseResponse, windowTypes.Kaiser);
-var kernel2 = lpFilter2.Tf.Numerator;
+// read from csv:
 
-var lpFilter3 = DesignFilter.FirLp(123, 0.12f, window: windowTypes.Kaiser);
-var kernel3 = lpFilter3.Tf.Numerator;
+using (var stream = new FileStream("tf.csv", FileMode.Open))
+{
+    tf = TransferFunction.FromCsv(stream);
+}
+
+// write to csv:
+
+using (var stream = new FileStream("tf.csv", FileMode.Create))
+{
+    tf.ToCsv(stream);
+}
 ```
 
-```Fir``` method accepts filter order, array of magnitude response samples and optionally: array of phase response samples and the window type. ```FirLp``` method accepts filter order, cutoff frequency (as a fraction of sampling rate) and optionally the window type. In both methods by default the Blackman window is used.
 
-#### Design highpass, bandpass, bandreject filters
+#### FIR filter design
+
+FIR filters can be designed using following well-known techniques:
+
+- Frequency sampling
+- Window method (sinc)
+- Remez / Parks-McClellan method (equiripple)
+
+Due to NWaves limitations, in all cases filter kernel size must be odd number, otherwise exception will be thrown.
+
+#### Frequency sampling
+
+You need to specify uniformly sampled frequency response (magnitude and optionally phase):
 
 ```C#
-var lpFilter = DesignFilter.FirLp(345, 0.15f);
+double[] kernel1 = DesignFilter.Fir(43, magnitudeResponse);
+double[] kernel2 = DesignFilter.Fir(43, magnitudeResponse, phaseResponse, windowTypes.Kaiser);
+
+// for filtering:
+var lowpass1 = new FirFilter(kernel1);
+
+// for FDA:
+var lowpass2 = new FirFilter(new TransferFunction(kernel2));
+
+```
+
+#### Sinc-window method
+
+```C#
+// design LP, HP, BP, BS filters:
+
+double[] lpKernel = DesignFilter.FirWinLp(123, 0.12, windowTypes.Kaiser);
+double[] hpKernel = DesignFilter.FirWinHp(97,  0.32);
+double[] bpKernel = DesignFilter.FirWinBp(317, 0.32, 0.42, windowTypes.Kaiser);
+double[] bsKernel = DesignFilter.FirWinBs(239, 0.32, 0.42);
+
+// for filtering:
+var lpFilter = new FirFilter(lpKernel);
+
+// for FDA:
+var hpFilter = new FirFilter(new TransferFunction(hpKernel));
+
+```
+
+
+#### Equiripple FIR filter design
+
+```C#
+var order = 57;
+var freqs = new double[] { 0, 0.15, 0.17, 0.5 };
+var response = new double[] { 1, 0 };
+var weights = new double[] { 0.01, 0.1 };
+
+var remez = new Remez(order, freqs, response, weights);
+
+var kernel = remez.Design();
+
+// We can monitor the following properties:
+
+// - remez.Iterations
+// - remez.ExtremalFrequencies
+// - remez.InterpolatedResponse
+// - remez.Error
+
+
+// methods for computing weights from decibel specifications:
+
+var passDb = 3;//dB
+var attenuateDb = 40;//dB
+
+var passWeight = Remez.DbToPassbandWeight(passDb);
+var attenuateWeight = Remez.DbToStopbandWeight(attenuateDb);
+
+
+// estimate order of the filter:
+int order = Remez.EstimateOrder(freqs, weights);
+
+```
+
+Or the following methods can be called:
+
+```C#
+var lpKernel = DesignFilter.FirEquirippleLp(125, 0.12, 0.14, 0.05, 0.95);
+var hpKernel = DesignFilter.FirEquirippleHp(211, 0.36, 0.378, 0.05, 0.95);
+var bpKernel = DesignFilter.FirEquirippleHp(311, 0.12, 0.14, 0.36, 0.378, 0.05, 0.95, 0.08);
+var bsKernel = DesignFilter.FirEquirippleHp(253, 0.12, 0.14, 0.36, 0.378, 0.05, 0.95, 0.08);
+```
+
+
+#### LP-HP and BP-BS conversions
+
+```C#
+var lpKernel = DesignFilter.FirWinLp(345, 0.15);
 
 // HP filter can be obtained from LP with the same cutoff frequency:
-var hpFilter = DesignFilter.LpToHp(lpFilter);
+var hpKernel = DesignFilter.FirLpToHp(lpKernel);
 // and vice versa:
-var lowpass  = DesignFilter.HpToLp(hpFilter);
+var kernel = DesignFilter.FirHpToLp(hpKernel);
 
-// design BP filter
-var bpFilter = DesignFilter.FirBp(123, 0.05f, 0.15f);
+// BP -> BS
+var bpKernel = DesignFilter.FirWinBp(123, 0.05, 0.15);
 
-// design BR filter
-var brFilter = DesignFilter.FirBr(201, 0.08f, 0.23f, WindowTypes.Kaiser);
+// BS -> BP
+var brKernel = DesignFilter.FirBpToBs(bpKernel);
+var newKernel = DesignFilter.FirBsToBp(bsKernel);
 ```
 
-In all cases filter kernel size **must** be odd number, otherwise exception will be thrown.
+#### IIR filter design
+
+
 
 #### Combining filters
 
-Just like transfer functions, LTI filters can be combined sequentially and parallelly (they just delegate this work to their Tf objects).
+Just like transfer functions, LTI filters can be combined sequentially and parallelly. But remember that TF objects operate with doubles while filters operate with floats! So, for filtering the following code is OK, but the 64-bit precision will be lost:
 
 Sequential:
 
@@ -237,6 +428,19 @@ Parallel:
 var parallel = filter1 + filter2;
 filtered = parallel.ApplyTo(signal);
 ```
+
+There are also methods for working with Second-Order Sections (SOS) in ```DesignFilter``` class:
+
+```C#
+TransferFunction[] sos = DesignFilter.TfToSos(tf);
+
+// now we can create IIR filters from each TF in sos array...
+
+tf = DesignFilter.SosToTf(sos);
+
+// this simply does: sos[0] * sos[1] * ... * sos[n - 1]
+```
+
 
 ### Filtering
 
@@ -320,7 +524,7 @@ for (int i = 0; i + frameSize < input.Length; i += frameSize)
 }
 ```
 
-Also, there's a class called ```FilterChain``` that can be used for online filtering if several filters should be applied one after another:
+Also, there's a class called ```FilterChain``` that can be used for online and offline filtering if several filters should be applied one after another (i.e. connected sequentially):
 
 ```C#
 var chain = new FilterChain(new[] { filter1, filter2 });
@@ -501,34 +705,6 @@ var rasta = new RastaFilter();
 ```
 
 ### FIR filters
-
-FIR filters have a couple of specific methods.
-
-Firstly, FIR filters may have pretty long kernels which, furthermore, may be designed in some external tools. Hence, ```FirFilter``` class provides methods for reading/writing kernels from/to csv files:
-
-```C#
-FirFilter filter;
-
-// read from csv:
-
-using (var stream = new FileStream("kernel.csv", FileMode.Open))
-{
-    filter = FirFilter.FromCsv(stream);
-}
-
-// write to csv:
-
-using (var stream = new FileStream("new_kernel.csv", FileMode.Create))
-{
-    filter.ToCsv(stream);
-}
-```
-
-Secondly, FIR filters can be converted to IIR (with TF denominator {1}):
-
-```C#
-var iir = fir.AsIir();
-```
 
 #### Moving average filter
 
