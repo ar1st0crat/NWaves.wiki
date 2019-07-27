@@ -19,7 +19,7 @@
 - Fix bug with pre-emphasis in ```PnccExtractor``` that led to less accurate results
 - Add ```lpcOrder``` parameter to ```LpccExtractor```
 - Add ```RealFft``` class and use it instead of ```Fft``` where possible (25-35% performance gain)
-- Important change in interface and implementation of LTI filter classes (*more in tutorial soon*):
+- Important change in interface and implementation of LTI filter classes:
 ```C#
 
 // code in versions before 0.9.2
@@ -56,7 +56,7 @@ var tf = filter.Tf;
 // Memory efficient, but this filter maybe lacks precision for filter analysis.
 // If we need just to filter data, this is the best solution.
 
-var filter = new IirFilter(new TransferFunction(new[] { 1, 0.2, -0.3 }, new[] { 1, 0.9 }));
+var filter = new IirFilter(new TransferFunction(new[]{ 1, 0.2, -0.3 }, new[]{ 1, 0.9 }));
 var tf = filter.Tf;
 // here the filter stores the reference to TF with 64-bit precision
 // and Tf property returns this reference.
