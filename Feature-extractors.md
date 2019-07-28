@@ -208,13 +208,13 @@ void GotNewAudioData(float[] data)
     var features = mfccExtractor.ProcessFrame(data);
     // ...
 }
+```
 
+#### Important note
 
-// IMPORTANT!
-// Extractors don't do pre-emphasis and windowing in ProcessFrame() method
-// even if you've specified corresponding parameters in extractor's constructor!
-// Pre-processing of each frame (if it's needed) in this case must be done manually.
+Extractors don't do pre-emphasis and windowing in ```ProcessFrame()``` method even if you've specified corresponding parameters in extractor's constructor! Pre-processing of each frame (if it's needed) in this case must be done manually:
 
+```C#
 void GotNewAudioData(float[] data)
 {
     preFilter.Process(data, data);
@@ -970,3 +970,11 @@ public class DeltaStatsExtractor : FeatureExtractor
               new DeltaStatsExtractor(SamplingRate, FrameDuration, HopDuration, _preEmphasis);
 }
 ```
+
+And [once again](#important-note): 
+
+> Extractors don't do pre-emphasis and windowing in ```ProcessFrame()``` method even if you've specified corresponding parameters in extractor's constructor.
+
+This is because in base ```FeatureExtractor``` class pre-emphasis and windowing is performed only during sequential processing of overlapping frames in ```ComputeFrom()```/```ParallelComputeFrom``` method (the reason for this is that the code looks cleaner and less convoluted). 
+
+So if you add pre-emphasis and windowing code in your ```ProcessFrame()``` implementation **and** you're going to call always only this method later then it's completely fine. However, if you'll try to call ```ComputeFrom()``` method, it will first apply base pre-processing and then call ```ProcessFrame()``` method with user-defined pre-processing again (thus, the samples will be pre-processed twice). IMO, this is not a big deal and there are several ways to write correct code here, but this nuance should be accounted for.
