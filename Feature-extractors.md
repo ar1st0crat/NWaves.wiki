@@ -81,6 +81,7 @@ var stats = featureVector.Statistics();
 var min = stats["min"];
 var max = stats["max"];
 var avg = stats["mean"];
+var variance = stats["var"];
 ```
 
 Feature extractors can be parallelizable, i.e. they can create their internal clones which will simultaneously process different parts of signal. In this case property ```IsParallelizable``` will return true. All available extractors in NWaves are parallelizable (except ```PnccExtractor```, ```SpnccExtractor``` and ```AmsExtractor```). For example:
@@ -929,6 +930,7 @@ In order to create new feature extractor, the following steps should be taken:
 - In constructor of the newly created class call base constructor with parameters ```samplingRate```, ```frameDuration```, ```hopDuration```, ```preEmphasis``` and ```window```
 - Override ```ProcessFrame()``` method, properties ```FeatureDescriptions``` and ```FeatureCount``` (you can also optionally override ```ComputeFrom()``` method for some exotic processing of frame sequences)
 - If the feature extractor can be parallelized, then override ```IsParallelizable``` property (set to true) and ```ParallelCopy``` virtual method. ```ParallelCopy``` must return the clone of current extractor object (with full set of identical parameters) for parallel computations.
+- Also, you can inherit from any of the existing feature extractors (they're not sealed). Moreover, all internal fields in extractor classes are intentionally made ```protected``` instead of ```private``` so that you could reuse them.
 
 For demo, let's write new extractor that computes two values in each frame: maximum and minimum absolute differences between two neighbouring samples.
 
