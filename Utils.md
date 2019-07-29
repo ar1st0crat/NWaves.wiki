@@ -50,12 +50,24 @@ var gcd = MathUtils.Gcd(60, 24);       // gcd = 12
 // Modulo function that works correctly with negative numbers (as numpy.mod)
 var mod = MathUtils.Mod(7, 4);         // mod = 3
 
+// Inverse sinh(x)
+var asinh = MathUtils.Asinh(x);
+
+// Factorial
+var fact = MathUtils.Factorial(5);     // 120
+
+// Binomial coefficient C_n_k = n! / ((n-k)! k!):
+var binCoeff = MathUtils.BinomialCoefficient(2, 5);  // C_5_2 = 10
+
 // Diff signal (1st order derivative)
 // 'diff' array must be not shorter than 'samples' array
 MathUtils.Diff(samples, diff);
 
 // Linear interpolation (as numpy.interp) for arg:
 float[] interpolated = MathUtils.InterpolateLinear(x, y, arg);
+
+// Bilinear transform (in-place):
+MathUtils.BilinearTransform(re, im);
 
 // Unwrap (phase)
 var unwrapped = MathUtils.Unwrap(phase, tolerance: Math.PI);
@@ -75,12 +87,12 @@ double b = MathUtils.I0(x);
 // <param name="a">Polynomial coefficients</param>
 Complex[] roots = MathUtils.PolynomialRoots(a);
 
-// Levinson-Durbin algorithm for solving main LPC task
-// <param name="input">Auto-correlation vector</param>
-// <param name="a">LP coefficients</param>
-// <param name="order">Order of LPC</param>
-// <returns>Prediction error</returns>
-var err = MathUtils.LevinsonDurbin(input, a, order);
+// Evaluate polynomial
+EvaluatePolynomial(coeffs, x);
+
+// Divide polynomials:
+var res = DividePolynomial(dividend, divisor);
+
 ```
 
 ### Converting between scales
@@ -149,6 +161,20 @@ public static class Scale
         public static double MelToHerz(double mel);
 
         /// <summary>
+        /// Method converts herz frequency to mel frequency (suggested by M.Slaney)
+        /// </summary>
+        /// <param name="herz">Herz frequency</param>
+        /// <returns>Mel frequency</returns>
+        public static double HerzToMelSlaney(double herz);
+
+        /// <summary>
+        /// Method converts mel frequency to herz frequency (suggested by M.Slaney)
+        /// </summary>
+        /// <param name="mel">Mel frequency</param>
+        /// <returns>Herz frequency</returns>
+        public static double MelToHerzSlaney(double mel);
+
+        /// <summary>
         /// Method converts herz frequency to corresponding bark frequency
         /// (according to Traunmüller (1990))
         /// </summary>
@@ -163,6 +189,22 @@ public static class Scale
         /// <param name="bark">Bark frequency</param>
         /// <returns>Herz frequency</returns>
         public static double BarkToHerz(double bark);
+
+        /// <summary>
+        /// Method #2 converts herz frequency to corresponding bark frequency
+        /// (according to Wang (1992)); used in M.Slaney's auditory toolbox
+        /// </summary>
+        /// <param name="herz">Herz frequency</param>
+        /// <returns>Bark frequency</returns>
+        public static double HerzToBarkSlaney(double herz);
+
+        /// <summary>
+        /// Method #2 converts bark frequency to corresponding herz frequency
+        /// (according to Wang (1992)); used in M.Slaney's auditory toolbox
+        /// </summary>
+        /// <param name="bark">Bark frequency</param>
+        /// <returns>Herz frequency</returns>
+        public static double BarkToHerzSlaney(double bark);
 
         /// <summary>
         /// Method converts herz frequency to corresponding ERB frequency
