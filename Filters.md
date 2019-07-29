@@ -1,7 +1,7 @@
 Contents:
 
 1) [General notes](#general-notes)
-2) [Filter design and analysis](#filter-design-and-analysis)
+2) [Filter design and analysis](#filter-design-and-analysis-fda)
    1) [Transfer function and difference equation](#transfer-function-and-difference-equation)
    2) [FIR filter design](#fir-filter-design)
    3) [IIR filter design](#iir-filter-design)
@@ -14,7 +14,6 @@ Contents:
    3) [Feedback comb filter](#feedback-comb-filter)
    4) [DC removal filter](#dc-removal-filter)
    5) [RASTA filter](#rasta-filter)
-   6) [Thiran filter](#thiran-filter)
 5) [FIR filters](#fir-filters)
    1) [Moving average filter](#moving-average-filter)
    2) [Feedforward comb filter](#feedforward-comb-filter)
@@ -29,7 +28,7 @@ Contents:
 
 ### General notes 
 
-In the most general sense, *Filter*, or *system*, is basically anything that somehow processes an input signal and produces an output signal. Hence, the high-level interfaces for filters are very generic:
+In the most general sense, the *filter* (*system*), is basically anything that somehow processes an input signal and produces an output signal. Hence, the high-level interfaces for filters are very generic:
 
 - ```IFilter```:
     - ```ApplyTo(signal)```
@@ -52,41 +51,10 @@ The former category is ubiquitous and theoretically well-studied. The latter is 
 
 Linearity of a filter means that it produces the linear combination of output signals in response to a linear combination of input signals, and the form of this combination doesn't change. If the useful property of *time invariance* also holds (i.e. time shift of input signal leads to the same time shift of the output signal), then linear filter is called an **LTI filter**.
 
-LTI filters are represented with abstract class ```LtiFilter```. It inherits both interfaces ```IFilter``` / ```IOnlineFilter``` and adds an abstract property for *transfer function*:
+LTI filters are represented with abstract class ```LtiFilter```. It inherits both interfaces ```IFilter``` / ```IOnlineFilter``` and adds an abstract property for *transfer function*. The transfer function uniquely and completely describes any LTI filter.
 
-```C#
-    /// <summary>
-    /// Base class for all kinds of LTI filters.
-    /// 
-    /// Provides abstract TransferFunction property
-    /// and leaves methods ApplyTo() and Process() abstract.
-    /// </summary>
-    public abstract class LtiFilter : IFilter, IOnlineFilter
-    {
-        /// <summary>
-        /// Transfer function.
-        /// 
-        /// It's made abstract as of ver.0.9.2 to allow subclasses using memory more efficiently.
-        /// It's supposed that subclasses will generate TransferFunction object on the fly from filter coeffs
-        /// OR aggregate it in internal field (only if it was set specifically from outside).
-        /// 
-        /// The example of the latter case is when we really need double precision for FDA
-        /// or when TF was generated from precomputed poles and zeros.
-        /// 
-        /// The general rule is:
-        /// 
-        /// "Use LtiFilter subclasses for FILTERING;
-        ///  Use TransferFunction class for FILTER DESIGN AND ANALYSIS".
-        ///  
-        /// </summary>
-        public abstract TransferFunction Tf { get; protected set; }
 
-// ...
-```
-
-The transfer function uniquely and completely describes any LTI filter.
-
-### Filter design and analysis
+### Filter design and analysis (FDA)
 
 #### Transfer function and difference equation
 
@@ -126,6 +94,11 @@ The reason of this design decision is (in short): ```FirFilter``` / ```IirFilter
 Prior to ver.0.9.2 filter objects contained arrays of both 32-bit and 64-bit coefficients although filtering was (and still is) done with 32-bit floats and FDA was (and still is) done with 64-bit doubles.
 
 As of ver.0.9.2 filters contain only 32-bit coefficients for filtering and the reference to ```TransferFunction object``` (not null - only if needed). TF objects contain 64-bit numerator / denominator coefficients.
+
+To sum up, the general simple rule is:
+
+> Use ```LtiFilter``` subclasses for **filtering**; use ```TransferFunction``` class for **FDA**".
+
 
 ```C#
 
@@ -378,8 +351,8 @@ Or the following methods can be called:
 ```C#
 var lpKernel = DesignFilter.FirEquirippleLp(125, 0.12, 0.14, 0.05, 0.95);
 var hpKernel = DesignFilter.FirEquirippleHp(211, 0.36, 0.378, 0.05, 0.95);
-var bpKernel = DesignFilter.FirEquirippleHp(311, 0.12, 0.14, 0.36, 0.378, 0.05, 0.95, 0.08);
-var bsKernel = DesignFilter.FirEquirippleHp(253, 0.12, 0.14, 0.36, 0.378, 0.05, 0.95, 0.08);
+var bpKernel = DesignFilter.FirEquirippleBp(311, 0.12, 0.14, 0.36, 0.378, 0.05, 0.95, 0.08);
+var bsKernel = DesignFilter.FirEquirippleBs(253, 0.12, 0.14, 0.36, 0.378, 0.05, 0.95, 0.08);
 ```
 
 
@@ -403,11 +376,46 @@ var newKernel = DesignFilter.FirBsToBp(bsKernel);
 
 #### IIR filter design
 
+The following well-known filters are designed by the same procedure:
 
+- Butterworth
+- Chebyshev-I
+- Chebyshev-II
+- Elliptic
+- Bessel
+
+The procedure is:
+
+- compute analog poles (and zeros for some filters) of the prototype LP filter
+- do bilinear transform to obtain z-domain poles from analog poles
+- normalize frequency response to have max magnitude = 1.0
+
+Each of these filters is contained within its own namespace. There's a class for every band-form (LP/HP/BP/BS). Example code:
+
+```C#
+using NWaves.Filters;
+
+vat butter = new Butterworth.BandPassFilter(freq1, freq2, order);
+var cheb1 = new ChebyshevI.HighPassFilter(freq, order);
+var cheb2 = new ChebyshevII.BandStopFilter(freq1, freq2, order);
+var bessel = new Bessel.LowPassFilter(freq, order);
+
+// example how to convert linear scale specifications to decibel scale:
+
+var deltaPass = 0.96;
+var deltaStop = 0.04;
+
+var ripplePassDb = Utils.Scale.ToDecibel(1 / deltaPass);
+var attenuateDb = Utils.Scale.ToDecibel(1 / deltaStop);
+
+var ellip = new Elliptic.LowPassFilter(freq, order, ripplePassDb, attenuateDb);
+```
+
+Note. For Bessel filters usually the design procedure is different. For better phase behaviour the so called *matched z-transform* is applied instead of bilinear transform. Hence, resulting filter may be not exactly the one you expect.
 
 #### Combining filters
 
-Just like transfer functions, LTI filters can be combined sequentially and parallelly. But remember that TF objects operate with doubles while filters operate with floats! So, for filtering the following code is OK, but the 64-bit precision will be lost:
+Just like transfer functions, LTI filters can be combined sequentially and parallelly. But don't forget that TF objects operate with doubles while filters operate with floats. So, for filtering the following code is OK, but the 64-bit precision will be lost:
 
 Sequential:
 
@@ -439,6 +447,51 @@ TransferFunction[] sos = DesignFilter.TfToSos(tf);
 tf = DesignFilter.SosToTf(sos);
 
 // this simply does: sos[0] * sos[1] * ... * sos[n - 1]
+```
+
+#### Polyphase filters
+
+```PolyphaseSystem``` provides methods for polyphase decimation and interpolation:
+
+```C#
+// decimate by 4, interpolate by 3:
+
+var firKernel = DesignFilter.FirWinLp(111, 0.5 / Math.Max(3, 4));
+
+var decimator = new PolyphaseSystem(firKernel, 4);
+var interpolator = new PolyphaseSystem(firKernel, 3, type: 2);
+
+var decimated = decimator.Decimate(signal);
+var interpolated = interpolator.Interpolate(decimated);
+
+```
+
+Polyphase filter kernels can be retrieved from two properties: 
+
+```C#
+        /// <summary>
+        /// Polyphase filters with transfer function E(z^k).
+        /// 
+        /// Example:
+        /// h = [1, 2, 3, 4, 3, 2, 1],  k = 3
+        /// 
+        /// e0 = [1, 0, 0, 4, 0, 0, 1]
+        /// e1 = [0, 2, 0, 0, 3, 0, 0]
+        /// e2 = [0, 0, 3, 0, 0, 2, 0]
+        /// </summary>
+        public FirFilter[] Filters { get; private set; }
+
+        /// <summary>
+        /// Polyphase filters with transfer function E(z) used for multi-rate processing.
+        /// 
+        /// h = [1, 2, 3, 4, 3, 2, 1],  k = 3
+        /// 
+        /// e0 = [1, 4, 1]
+        /// e1 = [2, 3, 0]
+        /// e2 = [3, 2, 0]
+        /// </summary>
+        public FirFilter[] MultirateFilters { get; private set; }
+
 ```
 
 
@@ -488,7 +541,13 @@ filtered = iir.ApplyTo(signal, FilteringMethod.OverlapAdd);
 
 Online processing is supported by all classes that implement the ```IOnlineFilter``` interface. Currently, all filters, block convolvers (```OlaBlockConvolver```, ```OlsBlockConvolver```) and audio effects contain the ```Process(sample)``` and ```Process(inBuffer, outBuffer)``` methods responsible for online processing.
 
-Simply prepare necessary buffers or just use them if they come from another part of your system:
+Just process data sample after sample:
+
+```C#
+var outputSample = filter.Process(sample);
+```
+
+Or prepare necessary buffers (or just use them if they come from another part of your system)::
 
 ```C#
 float[] output;
@@ -501,10 +560,13 @@ void NewChunkAvailable(float[] chunk)
 }
 ```
 
-Sample after sample:
+Filters maintain delay lines, so you can easily overwrite the same buffer:
 
 ```C#
-var outputSample = filter.Process(sample);
+void NewChunkAvailable(float[] chunk)
+{
+    filter.Process(chunk, chunk);
+}
 ```
 
 Emulate the frame-by-frame online processing in a loop:
@@ -524,6 +586,8 @@ for (int i = 0; i + frameSize < input.Length; i += frameSize)
 }
 ```
 
+Some filters allow changing their coefficients on-the-fly keeping the same delay line (state). In next version I'm planning to add this capability to all LTI filters.
+
 Also, there's a class called ```FilterChain``` that can be used for online and offline filtering if several filters should be applied one after another (i.e. connected sequentially):
 
 ```C#
@@ -535,18 +599,25 @@ var chain = new FilterChain(new[] { filter1, filter2 });
     // ...
 }
 
+// or chunks:
+void GotNewChunk(float[] chunk)
+{
+    chain.Process(chunk, chunk);
+}
+
 chain.Reset();
 ```
 
-At any time new filter can be added to the chain:
+At any time new filter can be added to the chain or removed:
 
 ```C#
 chain.Add(filter3);
+chain.RemoveAt(0);
 ```
 
 ### IIR filters
 
-IIR filters are normalized by default (i.e. all filter coefficients are divided by a[0]). Still, in some cases maybe it will be necessary to do normalization manually. For this purpose the public method ```Normalize()``` is added to ```Iirfilter``` class.
+IIR filters are normalized by default (i.e. all filter coefficients are divided by ```Denominator[0]```). Still, in some cases maybe it will be necessary to do normalization manually. For this purpose the public method ```Normalize()``` is added to ```TransferFunction``` class.
 
 #### One pole filters
 
@@ -567,20 +638,7 @@ var a = hpFilter.A;
 var b = hpFilter.B;
 ```
 
-We may not only create the filter but also call ```MakeTf()``` method to see what the coefficients will be (without creating the filter itself):
-
-```C#
-using NWaves.Filters.OnePole;
-
-var b = new double[2];
-var a = new double[2];
-
-LowPassFilter.MakeTf(0.12f, b, a);
-
-// arrays b and a now contain the corresponding coefficients of the filter
-```
-
-Also, we can change filter coefficients without re-creating the filter itself (thus preserving its state). It's very useful if the filter needs to be changed online, during its work:
+We may change filter coefficients without re-creating the filter itself (thus preserving its state). It's very useful if the filter needs to be changed online, during its work:
 
 ```C#
 //while (new sample is available)
@@ -633,7 +691,7 @@ var lowShelfFilter = new BiQuad.LowShelfFilter(frequency / signal.SamplingRate);
 
 Parameters ```q``` and ```gain``` define the shape and height of the frequency response.
 
-Like one-pole filters, BiQuad filters have ```Change()``` and ```MakeTf()``` methods.
+Like one-pole filters, BiQuad filters have ```Change()``` method.
 
 ```C#
 //while (new sample is available)
@@ -671,15 +729,6 @@ var combFilter = new CombFeedbackFilter(25, 1, 0.5);
 }
 ```
 
-#### Butterworth filter
-
-Butterworth LP filter coefficients are calculated automatically from order and cutoff frequency:
-
-```C#
-var butterworth = new ButterworthFilter(0.2, 7);
-//var butterworth = new ButterworthFilter(freq: 0.2, order: 7);
-```
-
 #### DC removal filter
 
 Transfer function:
@@ -698,10 +747,13 @@ RASTA filter is the filter developed in speech processing.
 
 Transfer function:
 
-![img](http://latex.codecogs.com/svg.latex?H%28z%29%3D%5Cfrac%7B0.2%2B0.1z%5E%7B-1%7D-0.1z%5E%7B-3%7D-0.2z%5E%7B-4%7D%7D%7B1-0.98z%5E%7B-1%7D%7D)
+![img](http://latex.codecogs.com/svg.latex?H%28z%29%3D%5Cfrac%7B0.2%2B0.1z%5E%7B-1%7D-0.1z%5E%7B-3%7D-0.2z%5E%7B-4%7D%7D%7B1-az%5E%7B-1%7D%7D)
+
+The coefficient ```a = 0.98``` by default (as was proposed in original paper). However, sometimes it can be changed (for instance, in PLP algorithm ```a = 0.94```).
 
 ```C#
-var rasta = new RastaFilter();
+var rasta1 = new RastaFilter();
+var rasta2 = new RastaFilter(0.94);
 ```
 
 ### FIR filters
@@ -723,7 +775,7 @@ For longer kernel lengths the formula above can be replaced with more efficient 
 
 ![img](http://latex.codecogs.com/svg.latex?y%5Bn%5D%3D%5Cfrac%7B1%7D%7BN%7Dx%5Bn%5D-%5Cfrac%7B1%7D%7BN%7Dx%5Bn-N%5D%2By%5Bn-1%5D)
 
-This equation is implemented in class ```MovingAverageRecursiveFilter```:
+This equation is implemented in class ```MovingAverageRecursiveFilter``` inherited from ```IirFilter```:
 
 ```C#
 var maFilter = new MovingAverageRecursiveFilter(11);
@@ -766,6 +818,15 @@ It's a very simple filter widely used in speech processing:
 var filter = new PreEmphasisFilter(0.97);
 
 // note the sign is different! the kernel will be: {1, -0.97}
+```
+
+#### Savitzky-Golay filter:
+
+Supported window sizes are [5, 7, 9, .., 31] (derivative kinds: 0, 1, 2):
+
+```C#
+var savgol1 = new SavitzkyGolayFilter(9);
+var savgol2 = new SavitzkyGolayFilter(17, 2);
 ```
 
 ### Adaptive filters
