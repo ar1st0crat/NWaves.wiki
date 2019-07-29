@@ -18,12 +18,12 @@ Example:
 
 ```C#
 // 12 overlapping mel bands in frequency range [0, 4000] Hz
-var melBands = FilterBanks.MelBands(12, fftSize, sampRate, 0, 4000, true);
-var melBands = FilterBanks.MelBandsSlaney(12, fftSize, sampRate, 200, 4200, false);
+var melBands1 = FilterBanks.MelBands(12, fftSize, sampRate, 0, 4000, true);
+var melBands2 = FilterBanks.MelBandsSlaney(12, fftSize, sampRate, 200, 4200, false);
 
 // 16 non-overlapping bark bands in frequency range [200, 4200] Hz
-var barkBands = FilterBanks.BarkBands(16, fftSize, sampRate, 200, 4200, false);
-var barkBands = FilterBanks.BarkBandsSlaney(16, fftSize, sampRate, 200, 4200, false);
+var barkBands1 = FilterBanks.BarkBands(16, fftSize, sampRate, 200, 4200, false);
+var barkBands2 = FilterBanks.BarkBandsSlaney(16, fftSize, sampRate, 200, 4200, false);
 
 // 10 non-overlapping critical bands in frequency range [1000, 5000] Hz
 var criticalBands = FilterBanks.CriticalBands(10, fftSize, sampRate, 1000, 5000);
