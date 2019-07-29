@@ -254,6 +254,33 @@ var output4 = paulStretch.ApplyTo(signal);
 
 Parameters ```fftSize``` and ```hopSize``` can be tweaked. But general recommendation is to set relatively small hop length (corresponding to about 8-15ms), while size of FFT must be at least 6-7 times longer (and power of 2). For example, in case of signals sampled at 16kHz parameters fftSize=1024, hopSize=128 are OK (the computations will take longer time, though. Bigger hop length will lead to faster processing and poorer results).
 
+Here are the parameters for WSOLA (can be viewed as the starting point for tuning):
+
+```C#
+// parameters are for 22.05 kHz sampling rate, so they will be adjusted for an input signal
+
+if (_stretch > 1.5)        
+{
+    _windowSize = 1024;     // 46,4 ms
+    _hopAnalysis = 128;     //  5,8 ms
+}
+else if (_stretch > 1.1)   
+{
+    _windowSize = 1536;     // 69,7 ms
+    _hopAnalysis = 256;     // 10,6 ms
+}
+else if (_stretch > 0.6)
+{
+    _windowSize = 1536;     // 69,7 ms
+    _hopAnalysis = 690;     // 31,3 ms
+}
+else
+{
+    _windowSize = 1024;     // 46,4 ms
+    _hopAnalysis = 896;     // 40,6 ms
+}
+```
+
 ### SpectralSubtractor
 
 ```SpectralSubtractor``` class performs spectral subtraction according to 
