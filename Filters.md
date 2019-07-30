@@ -89,7 +89,7 @@ There are two ways to construct them:
 
 The difference is important: in the first case filter object will aggregate TF object; in the second case the internal reference to TF will always be null and calling ```Tf``` property will create ```TransferFunction``` object on the fly from filter coefficients.
 
-The reason of this design decision is (in short): ```FirFilter``` / ```IirFilter``` classes are used only for filtering. Everything related to filter design & analysis as of ver.0.9.2 is concentrated in ```TransferFunction``` class. Prior to ver.0.9.2 FDA responsibilities were somewhat mixed between filters and TF (for example, the ```FrequencyResponse()``` method was part of filters and not TF, although this concept is related to FDA, not to filtering process per se).
+The reason for this design decision is (in short): ```FirFilter``` / ```IirFilter``` classes are used only for filtering. Everything related to filter design & analysis as of ver.0.9.2 is concentrated in ```TransferFunction``` class. Prior to ver.0.9.2 FDA responsibilities were somewhat mixed between filters and TF (for example, the ```FrequencyResponse()``` method was part of filters and not TF, although this concept is related to FDA, not to filtering process per se).
 
 Prior to ver.0.9.2 filter objects contained arrays of both 32-bit and 64-bit coefficients although filtering was (and still is) done with 32-bit floats and FDA was (and still is) done with 64-bit doubles.
 
@@ -97,7 +97,7 @@ As of ver.0.9.2 filters contain only 32-bit coefficients for filtering and the r
 
 To sum up, the general simple rule is:
 
-> Use ```LtiFilter``` subclasses for **filtering**; use ```TransferFunction``` class for **FDA**".
+> Use ```LtiFilter``` subclasses for **filtering**; use ```TransferFunction``` class for **FDA**.
 
 
 ```C#
