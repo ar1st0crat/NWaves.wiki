@@ -1,3 +1,13 @@
+### Version 0.9.3
+
+- add more effects (chorus, compressor, etc.)
+- add MDCT
+- add Karplus-Strong builder
+- add some 3D audio functionality
+- replace ```FeatureVector``` objects with plain ```float[]``` arrays
+- bugfix: floor for log-energy in MFCC (?)
+- bugfix: STFT for window sizes different from power-of-two
+
 ### Version 0.9.2
 
 - Add more IIR filters: Bessel, Chebyshev-I & II, Elliptic, Thiran
