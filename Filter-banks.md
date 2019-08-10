@@ -19,7 +19,7 @@ Example:
 ```C#
 // 12 overlapping mel bands in frequency range [0, 4000] Hz
 var melBands1 = FilterBanks.MelBands(12, fftSize, sampRate, 0, 4000, true);
-var melBands2 = FilterBanks.MelBandsSlaney(12, fftSize, sampRate, 200, 4200, false);
+var melBands2 = FilterBanks.MelBandsSlaney(12, fftSize, sampRate, 0, 4000, true);
 
 // 16 non-overlapping bark bands in frequency range [200, 4200] Hz
 var barkBands1 = FilterBanks.BarkBands(16, fftSize, sampRate, 200, 4200, false);
@@ -113,14 +113,18 @@ For most widely used conversions there are ready-to-use mappers in ```NWaves.Uti
 
 ```C#
 
-// VTLN warp factor = 0.85:
-var vtln = new VtlnWarper(0.85, 0, 200, 7200, 8000);
-
 // Kaldi, HTK:
-var filterbank = FilterBanks.Triangular(fftSize, samplingRate, melBands, vtln, Scale.HerzToMel);
+var filterbank = FilterBanks.Triangular(fftSize, samplingRate, melBands, null, Scale.HerzToMel);
 
 // Librosa:
 var filterbank = FilterBanks.Triangular(fftSize, samplingRate, melBands);
+
+
+// VTLN warp factor = 0.85:
+var vtln = new VtlnWarper(0.85, 0, 200, 7200, 8000);
+
+// Kaldi, HTK with VTLN:
+var filterbank = FilterBanks.Triangular(fftSize, samplingRate, melBands, vtln, Scale.HerzToMel);
 
 ```
 
