@@ -1,12 +1,13 @@
 ### Version 0.9.3
 
-- add more effects (chorus, compressor, etc.)
-- add MDCT
-- add Karplus-Strong builder
-- add some 3D audio functionality
-- replace ```FeatureVector``` objects with plain ```float[]``` arrays
-- bugfix: floor for log-energy in MFCC (?)
-- bugfix: STFT for window sizes different from power-of-two
+- accelerate FIR/IIR online filtering (~2x)
+- bugfix: allow STFT have window size different from power-of-two
+- add ```OverlapAddFilter``` base class for PV-based filters/effects
+- [planned] replace ```FeatureVector``` objects with plain ```float[]``` arrays
+- [planned] apply floor for log-energy in MFCC (should we?)
+- [planned] add more effects (chorus, compressor), improve existing effects
+- [planned] add Karplus-Strong builder
+- [planned] add some 3D audio functionality (stereo pan, HRTF)
 
 ### Version 0.9.2
 
