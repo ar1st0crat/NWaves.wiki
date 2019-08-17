@@ -1,6 +1,9 @@
 ### Version 0.9.3
 
 - accelerate FIR/IIR online filtering (~2x)
+- add 64-bit FIR/IIR filters and block convolvers (OLA/OLS)
+- fix incorrect implementation of adaptive filtering
+- slightly accelerate feature extractors
 - bugfix: allow STFT have window size different from power-of-two
 - add ```OverlapAddFilter``` base class for PV-based filters/effects
 - [planned] replace ```FeatureVector``` objects with plain ```float[]``` arrays
