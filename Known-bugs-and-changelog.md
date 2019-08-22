@@ -1,16 +1,56 @@
 ### Version 0.9.3
 
-- accelerate FIR/IIR online filtering (~2x)
-- add 64-bit FIR/IIR filters and block convolvers (OLA/OLS)
-- fix incorrect implementation of adaptive filtering
-- slightly accelerate feature extractors
-- bugfix: allow STFT have window size different from power-of-two
-- add ```OverlapAddFilter``` base class for PV-based filters/effects
-- [planned] replace ```FeatureVector``` objects with plain ```float[]``` arrays
-- [planned] apply floor for log-energy in MFCC (should we?)
-- [planned] add more effects (chorus, compressor), improve existing effects
-- [planned] add Karplus-Strong builder
-- [planned] add some 3D audio functionality (stereo pan, HRTF)
+- Accelerate FIR/IIR online filtering (up to ~2x in .NET Framework, up to 1.3x in .NET Core)
+- Add 64-bit FIR/IIR filters and block convolvers (OLA/OLS)
+- Fix incorrect implementation of adaptive filtering
+- Add ```OverlapAddFilter``` base class for PV-based filters/effects
+- Add ```ByteConverter``` class
+- Bugfix: allow STFT have window size different from power-of-two
+- Introduce LogEnergyFloor parameter in MFCC/PNCC/PLP extractors
+- Nicer design of feature extrators:
+```C#
+var mfccOptions = new MfccOptions
+{
+    SamplingRate = 22050,
+    FeatureCount = 13,
+    FrameDuration = 0.032/*sec*/,
+    HopDuration = 0.015/*sec*/,
+    FilterBankSize = 26,
+    HighFrequency = 6000,
+    PreEmphasis = 0.97,
+    //...unspecified parameters will have default values 
+};
+
+var mfccExtractor = new MfccExtractor(mfccOptions);
+List<float[]> mfccVectors = mfccExtractor.ComputeFrom(signal);
+
+// { 0, 0.015, 0.030, 0.045, 0.060, 0.075, ... }
+List<double> timeMarkers = mfccExtractor.TimeMarkers(mfccVectors.Count);
+
+// serialize current config to JSON file:
+using (var config = new FileStream("file.json", FileMode.Create))
+{
+    config.SaveOptions(mfccOptions);
+}
+
+// open config from JSON file:
+PlpOptions options;
+using (var config = new FileStream("file.json", FileMode.Open))
+{
+    // identical fields will be copied, other fields will be ignored
+    options = config.LoadOptions<PlpOptions>();
+}
+
+// cast (identical fields will be copied, other fields will be ignored)
+options = mfccOptions.Cast<MfccOptions, PlpOptions>();
+
+// get all errors after validation:
+List<string> errors = options.Errors;
+
+```
+- [planned] Add more audio effects
+- [planned] Add Karplus-Strong builder
+- [planned] Add some 3D audio functionality (stereo pan, HRTF)
 
 ### Version 0.9.2
 
