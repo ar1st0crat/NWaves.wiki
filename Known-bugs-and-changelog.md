@@ -1,12 +1,19 @@
+#### *Version 0.9.4*
+
+- [planned] Add 3D audio functionality (stereo pan, HRTF)
+- [planned] Add Karplus-Strong builder
+- [planned] Add MDCT
+
 ### Version 0.9.3
 
-- Accelerate FIR/IIR online filtering (up to ~2x in .NET Framework, up to 1.3x in .NET Core)
+- Accelerate FIR/IIR online filtering (up to ~2x in .NET Framework, up to ~1.3x in .NET Core)
 - Add 64-bit FIR/IIR filters and block convolvers (OLA/OLS)
 - Fix incorrect implementation of adaptive filtering
 - Add ```OverlapAddFilter``` base class for PV-based filters/effects
 - Add ```ByteConverter``` class
 - Bugfix: allow STFT have window size different from power-of-two
 - Introduce LogEnergyFloor parameter in MFCC/PNCC/PLP extractors
+- Add chorus effect; enhance flanger, vibrato effects
 - Nicer design of feature extrators:
 ```C#
 var mfccOptions = new MfccOptions
@@ -48,9 +55,6 @@ options = mfccOptions.Cast<MfccOptions, PlpOptions>();
 List<string> errors = options.Errors;
 
 ```
-- [planned] Add more audio effects
-- [planned] Add Karplus-Strong builder
-- [planned] Add some 3D audio functionality (stereo pan, HRTF)
 
 ### Version 0.9.2
 
