@@ -14,7 +14,7 @@
 - Bugfix: allow STFT have window size different from power-of-two
 - Introduce LogEnergyFloor parameter in MFCC/PNCC/PLP extractors
 - Add chorus effect; enhance flanger, vibrato effects
-- Nicer design of feature extrators:
+- Nicer design of feature extractors:
 ```C#
 var mfccOptions = new MfccOptions
 {
@@ -66,7 +66,6 @@ List<string> errors = options.Errors;
 - Add ```PlpExtractor``` class
 - Add ```Lpc``` class with new methods ```ToLsf / FromLsf```, move LPC-related functions to ```Lpc```
 - Add more customizations in ```MfccExtractor``` class
-- Add preconfigured extractors: ```MfccExtractorHtk``` and ```MfccExtractorSlaney```
 - Add more customizations in ```FilterBanks``` class
 - Add ```VtlnWarper``` class
 - Add ```Stft``` methods: ```MagnitudePhaseSpectrogram()```/```ReconstructMagnitudePhase()```
