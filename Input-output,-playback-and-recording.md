@@ -83,6 +83,42 @@ using (var stream = new FileStream("saved_stereo.wav", FileMode.Create))
 }
 ```
 
+### Converting bytes
+
+In NWaves all processing is done on floating point numbers. However, depending on a particular audio-capturing technology, the audio data may come in arrays of bytes. Usually the byte order is little-endian and samples from different channels interleave. There's a static class ```ByteConverter``` that takes care about all these nuances and provides methods for conversions between arrays of bytes and floats:
+
+- ```ToFloats8Bit(bytes, floats, normalize)```
+- ```FromFloats8Bit(floats, bytes, normalize)```
+- ```ToFloats16Bit(bytes, floats, normalize, bigEndian)```
+- ```FromFloats16Bit(floats, bytes, normalize, bigEndian)```
+
+By default, float samples are normalized onto [-1, 1].
+
+```C#
+var sizeInBytes = 8192;
+var sizeInFloats = sizeInBytes / sizeof(float);
+
+byte[] _bytes = new byte[sizeInBytes];
+float[][] _data = new float[numChannels][];
+for (var i = 0; i < numChannels; i++)
+    _data[i] = new float[sizeInFloats];
+
+//...
+
+while (_isRecording)
+{
+    // read bytes in Pcm16bit format:
+    await _recorder.ReadAsync(_bytes, 0, sizeInBytes);
+
+    // convert to float[] arrays (for each channel); normalized, little-endian
+    ByteConverter.ToFloats16Bit(_bytes, _data);
+
+    // ... process _data
+}
+```
+
+[See code of Xamarin demo application](https://github.com/ar1st0crat/NWaves/blob/master/NWaves.DemoXamarin/NWaves.DemoXamarin.Android/DependencyServices/AudioService.cs).
+
 ### Playing and recording (Windows only)
 
 ```MciAudioPlayer``` and ```MciAudioRecorder``` are classes responsible for recording and playback, and they work only on Windows, since they use winmm.dll and MCI commands.
