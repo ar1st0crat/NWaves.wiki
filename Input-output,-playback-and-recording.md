@@ -96,7 +96,7 @@ By default, float samples are normalized onto [-1, 1].
 
 ```C#
 var sizeInBytes = 8192;
-var sizeInFloats = sizeInBytes / sizeof(float);
+var sizeInFloats = sizeInBytes / sizeof(short);  // for Pcm 16bit
 
 byte[] _bytes = new byte[sizeInBytes];
 float[][] _data = new float[numChannels][];
