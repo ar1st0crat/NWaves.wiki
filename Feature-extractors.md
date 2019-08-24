@@ -132,7 +132,7 @@ timeMarkers = mfccExtractor.TimeMarkers(mfccs.Count, startFrom: nextMarker);
 Also, there's an extension method ```Statistics()``` returning Dictionary with keys:
 
 ```C#
-var stats = featureVector.Statistics();
+var stats = mfccs[0].Statistics();
 
 var min = stats["min"];
 var max = stats["max"];
@@ -359,8 +359,10 @@ mfccVectors = mfccExtractor.ComputeFrom(signal);
 - Joining (merging feature vectors into one longer vector)
 
 ```C#
-FeaturePostProcessing.NormalizeMean(mfccVectors);
-FeaturePostProcessing.NormalizeVariance(mfccVectors, bias: 0);
+var mfccs = mfccExtractor.ComputeFrom(signal);
+
+FeaturePostProcessing.NormalizeMean(mfccs);
+FeaturePostProcessing.NormalizeVariance(mfccs, bias: 0);
 
 FeaturePostProcessing.AddDeltas(mfccs, includeDeltaDelta: false);
 
@@ -382,10 +384,10 @@ N can be passed as parameter. By default, N=2 so the formula reduces to:
 As can be seen, we need to account for marginal cases (at the beginning and at the end of the list). Method ```AddDeltas()``` by default adds *two zero vectors* at the beginning and *two zero vectors* at the end of the list (and that's perfectly fine in most cases). You can also prepend and append your own collections of feature vectors to specify marginal 'previous' and 'next' sets (there must be at least two vectors in each set; method will unite all lists and calculate deltas in *united list* starting from the third vector and ending with the third from the end):
 
 ```C#
-FeatureVector[] previous = new FeatureVector[2]; // for two previous vectors
-FeatureVector[] next = new FeatureVector[2];     // for two vectors after the last one
+List<float[]> previous = new List<float[]>(); // for N previous vectors
+List<float[]> next = new List<float[]>();     // for N vectors after the last one
 
-// fill 'previous' and 'next' with values
+// ... fill 'previous' and 'next' with values ...
 
 FeaturePostProcessing.AddDeltas(mfccs, previous, next);
 ```
@@ -1107,12 +1109,12 @@ public class DeltaStatsExtractor : FeatureExtractor
 
     public override void ProcessFrame(float[] samples, float[] features)
     {
-        var minDelta = Math.Abs(samples[1] - samples[0]);
+        var minDelta = Math.Abs(samples[_distance] - samples[0]);
         var maxDelta = minDelta;
 
-        for (var k = 1; k < FrameSize - 1; k += _distance)
+        for (var k = 1; k < FrameSize - _distance; k++)
         {
-            var delta = Math.Abs(samples[k + 1] - samples[k]);
+            var delta = Math.Abs(samples[k + _distance] - samples[k]);
 
             if (delta < minDelta) minDelta = delta;
             if (delta > maxDelta) maxDelta = delta;
