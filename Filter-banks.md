@@ -1,6 +1,6 @@
 Static class ```FilterBanks``` provides methods for obtaining the most widely used *frequency bands* as well as the *general shapes* of frequency responses (weights) of filters that can be used in various filter bank systems.
 
-The frequency band is essentially the tuple of three values ```Tuple<double, double, double>``` (left frequency, center frequency, right frequency of the band). Center frequencies may be distributed uniformly according to one of the following widely used and well-known scales:
+The frequency band is essentially the tuple of three values ```(double, double, double)``` (left frequency, center frequency, right frequency of the band). Center frequencies may be distributed uniformly according to one of the following widely used and well-known scales:
 
  - Herz bands
  - Mel bands
@@ -18,25 +18,25 @@ Example:
 
 ```C#
 // 12 overlapping mel bands in frequency range [0, 4000] Hz
-var melBands1 = FilterBanks.MelBands(12, fftSize, sampRate, 0, 4000, true);
-var melBands2 = FilterBanks.MelBandsSlaney(12, fftSize, sampRate, 0, 4000, true);
+var melBands1 = FilterBanks.MelBands(12, sampRate, 0, 4000, true);
+var melBands2 = FilterBanks.MelBandsSlaney(12, sampRate, 0, 4000, true);
 
 // 16 non-overlapping bark bands in frequency range [200, 4200] Hz
-var barkBands1 = FilterBanks.BarkBands(16, fftSize, sampRate, 200, 4200, false);
-var barkBands2 = FilterBanks.BarkBandsSlaney(16, fftSize, sampRate, 200, 4200, false);
+var barkBands1 = FilterBanks.BarkBands(16, sampRate, 200, 4200, false);
+var barkBands2 = FilterBanks.BarkBandsSlaney(16, sampRate, 200, 4200, false);
 
 // 10 non-overlapping critical bands in frequency range [1000, 5000] Hz
-var criticalBands = FilterBanks.CriticalBands(10, fftSize, sampRate, 1000, 5000);
+var criticalBands = FilterBanks.CriticalBands(10, sampRate, 1000, 5000);
 
 // 6 non-overlapping bark bands in frequency range [100, samplingRate/2] Hz
-var octaveBands = FilterBanks.OctaveBands(6, fftSize, sampRate, 100, overlap: false);
+var octaveBands = FilterBanks.OctaveBands(6, sampRate, 100, overlap: false);
 
 // 3 custom bands - [100,500] Hz, [500, 1500] Hz, [1500, 3500] Hz:
 var customBands = new [] 
 {
-    new Tuple<double, double, double>(100,  300,  500),
-    new Tuple<double, double, double>(500,  1000, 1500),
-    new Tuple<double, double, double>(1500, 2500, 3500)
+    (100,  300,  500),
+    (500,  1000, 1500),
+    (1500, 2500, 3500)
 };
 ```
 
