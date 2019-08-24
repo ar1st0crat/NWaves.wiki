@@ -1,37 +1,34 @@
 Audio effects are special filters used extensively in speech and music processing:
 
-- WahWah
-- AutoWah
-- Phaser
-- Flanger
-- Vibrato
-- Tremolo
-- Delay
-- Echo
-- Overdrive
-- Distortion
-- Tube distortion
-- Pitch shift
-- Robotize
-- Whisperize
-- Morph sounds
+- [WahWah](#wahwah-effect)
+- [AutoWah](#autowah-effect)
+- [Phaser](#phaser-effect)
+- [Tremolo](#tremolo-effect)
+- [Vibrato](#vibrato-effect)
+- [Flanger](#flanger-effect)
+- [Chorus](#chorus-effect)
+- [Delay](#delay-effect)
+- [Echo](#echo-effect)
+- [Overdrive](#overdrive-effect)
+- [Distortion](#distortion-effect)
+- [Tube distortion](#tube-distortion-effect)
+- [Pitch shift](#pitch-shift-effect)
+- [Robotize](#robotize)
+- [Whisperize](#whisperize)
+- [Morph sounds](#morpheffect)
 
-Each effect inherits from abstract class ```AudioEffect```. This class implements ```IFilter``` and ```IOnlineFilter``` interfaces (leaving methods ```Process()``` and ```Reset()``` abstract) and adds two properties: ```Wet``` and ```Dry```. These are conventional mixing parameters. Usually their sum is equal to 1.0f, however, in NWaves there's no such strict contract. By default Wet=1, Dry=0.
+Each effect inherits from abstract class ```AudioEffect```. This class implements ```IFilter``` and ```IOnlineFilter``` interfaces (leaving methods ```Process()``` and ```Reset()``` abstract) and adds two properties from interface ```IMixable```: ```Wet``` and ```Dry```. These are conventional mixing parameters. Usually their sum is equal to 1.0f, however, in NWaves there's no such strict contract. By default ```Wet = 1```, ```Dry = 0```.
 
 The general audioeffect workflow is similar to any other filtering:
 
 ```C#
-AudioEffect effect = new <Some>Effect(signal.SamplingRate, <effect parameters>);
-
-effect.Wet = 0.8f;
-effect.Dry = 0.2f;
-
-// offline
-var outputSignal = effect.ApplyTo(signal);
+AudioEffect effect = new <Some>Effect(signal.SamplingRate, <effect parameters>)
+{
+    Wet = 0.8f,
+    Dry = 0.2f
+}
 
 // online
-effect.Reset();
-
 //while (new sample is available)
 {
     var outputSample = effect.Process(sample);
@@ -39,9 +36,13 @@ effect.Reset();
 }
 
 effect.Reset();
+
+// offline
+var outputSignal = effect.ApplyTo(signal);
+
 ```
 
-Parameters can usually be tweaked at anytime during online processing.
+Parameters can be tweaked at anytime during online processing.
 
 Audioeffects are customizable, some of their blocks can be reused. Many of them are based on LFOs (low frequency oscillators), and you can set your own LFO anytime (or pass it as a constructor parameter).
 
@@ -137,23 +138,52 @@ Note. LFO will be ```CosineBuilder``` by default.
 
 ### Vibrato effect
 
-Technically, vibrato effect is ```LFO + variable delay comb filter + interpolation of fractional delay```. Also, it's the only audioeffect in NWaves that always sets parameters Wet=1 and Dry=0. Like in previous cases, we can tweak all parameters of ```VibratoEffect``` object at anytime:
+Technically, vibrato effect is ```LFO + modulated delay filter + interpolation of fractional delay```. Like in previous cases, we can tweak all parameters of ```VibratoEffect``` object at anytime:
 
 ```C#
-var vibrato = new VibratoEffect(signal.SamplingRate, 0.003f/*sec*/, 1/*Hz*/);
+var vibrato = new VibratoEffect(signal.SamplingRate, 1/*Hz*/, 0.003f/*sec*/);
 
-vibrato.MaxDelay = 0.001f;    // change max delay from 3ms to 1ms
+vibrato.Width = 0.001f;       // change width (max delay) from 3ms to 1ms
 vibrato.LfoFrequency = 1.5f;  // change LFO frequency from 1 to 1.5 Hz
 
 vibrato.Lfo = new SawtoothBuilder().SampledAt(signal.SamplingRate);
 // parameters min and max will be always set as: min = 0, max = 1
 ```
 
-Note. LFO will be sinusoidal by default.
+Note. LFO will be ```SineBuilder``` by default. There's also an overloaded constructor that allows setting any other ```SignalBuilder``` object as LFO.
 
 ### Flanger effect
 
-It's almost identical to vibrato effect except that LFO is always sinusoidal and wet/dry coefficients are not ignored. Usually, Wet=Dry=0.5f.
+Technically, flanger effect is ```LFO + modulated delay filter with feedback + interpolation of fractional delay```. It's similar to vibrato, but it has additional parameters:
+
+- ```Depth```
+- ```Feedback```
+- ```Inverted```
+
+```C#
+
+var flanger = new FlangerEffect(fs, lfoFrequency, width, depth, feedback, true);
+
+```
+
+[Read more about flanger parameters](https://ccrma.stanford.edu/~jos/pasp/Summary_Flanging.html).
+
+Note. LFO will be ```SineBuilder``` by default. There's also an overloaded constructor that allows setting any other ```SignalBuilder``` object as LFO.
+
+### Chorus effect
+
+Currently, chorus effect is implemented not very efficiently - simply as array of vibrato effects (voices):
+
+```C#
+// 4 voices:
+
+var lfoFrequencies = new[] { 1f, 1f, 1f, 1f };
+var widths = new[] { 0.004f, 0.0042f, 0.0045f, 0.0038f };
+
+var chorus = new ChorusEffect(samplingRate, lfoFrequencies, widths);
+```
+
+Note. LFOs will be ```SineBuilders``` by default. There's also an overloaded constructor that allows setting array of any other ```SignalBuilder``` objects as LFOs.
 
 ### Delay effect
 
@@ -229,6 +259,7 @@ var shifted = pitchShift.ApplyTo(signal);
 {
     var outputSample = pitchShift.Process(inputSample);
     //...
+    // pitchShift.Shift += 0.06f;  // can be changed
 }
 ```
 
