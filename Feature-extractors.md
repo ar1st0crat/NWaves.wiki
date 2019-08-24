@@ -152,8 +152,6 @@ var lpcVectors = lpcExtractor.ParallelComputeFrom(signal);
 
 ### Best practices
 
-Actually, I'm not quite sure about it yet :-), and maybe extractors will be redesigned in the future.
-
 In case of *offline* processing everything is simple: just call ```ComputeFrom()``` or ```ParallelComputeFrom()``` method. Say, you need to extract MFCC features from the set of files and save them to csv files. You can do it like this:
 
 ```C#
@@ -429,15 +427,31 @@ using (var csvFile = new FileStream("mfccs.csv", FileMode.Create))
 
 These extractors compute several features at once using different formulae/routines. They accept the string containing the list of feature names enumerated with any separator (',', '+', '-', ';', ':'). If the string "all" or "full" is specified then multi-extractor will compute all pre-defined features (returned by ```FeatureSet``` public property).
 
+For configuring multi-extractors ```MultiFeatureOptions``` class is used. It adds the following properties (all of them are optional):
+
+1) ```string FeatureList``` (by default, "all");
+2) ```int FftSize``` (0 by default, i.e. it will be auto-derived)
+3) ```float[] Frequencies``` (```null``` by default, i.e. spectral frequencies will be derived automatically)
+4) ```(double, double, double)[] FrequencyBands``` (```null``` by default, i.e. bands will be auto-computed)
+5) ```Dictionary<string, object> Parameters``` (specific for particular extractor)
+
 ```TimeDomainFeaturesExtractor```, as the name suggests, computes time-domain features, such as: energy, RMS, ZCR and entropy (all these methods are contained in ```DiscreteSignal``` class):
 
 ```C#
-var tdExtractor = new TimeDomainFeaturesExtractor(signal.SamplingRate, "all", 0.032, 0.02);
+var opts = new MultiFeatureOptions
+{
+    SamplingRate = signal.SamplingRate,
+    FrameDuration = 0.032,
+    HopDuration = 0.02
+};
+var tdExtractor = new TimeDomainFeaturesExtractor(opts);
 var tdVectors = tdExtractor.ComputeFrom(signal);
 
 // compute only RMS and ZCR at each step:
 
-tdExtractor = new TimeDomainFeaturesExtractor(signal.SamplingRate, "rms, zcr", 0.032, 0.02);
+opts.FeatureList = "rms, zcr";
+
+tdExtractor = new TimeDomainFeaturesExtractor(opts);
 tdVectors = tdExtractor.ComputeFrom(signal);
 
 // let's examine what is available:
@@ -457,14 +471,19 @@ Keywords are case-insensitive.
 You can also add your own feature with corresponding function for its calculation. This function must accept three parameters: 1) signal, 2) start position, 3) end position (exclusive). Code example:
 
 ```C#
-var tdExtractor = new TimeDomainFeaturesExtractor(sr, "RMS", frameDuration, hopDuration);
+var opts = new MultiFeatureOptions
+{
+    SamplingRate = signal.SamplingRate,
+    FeatureList = "rms"
+};
+var tdExtractor = new TimeDomainFeaturesExtractor(opts);
 
 // let's add two features:
 // 1) "positives": percentage of samples with positive values
 // 2) "avgStartEnd": just the average of start and end sample
 
 tdExtractor.AddFeature("positives", CountPositives);
-tdExtractor.AddFeature("avgStartEnd", (s, start, end) => { return (s[start] + s[end - 1]) / 2; } );
+tdExtractor.AddFeature("avgStartEnd", (s, start, end) => (s[start] + s[end - 1]) / 2);
 
 var count = tdExtractor.FeatureCount;        // 3
 var names = tdExtractor.FeatureDescriptions; // { "rms", "positives", "avgStartEnd" }
@@ -527,7 +546,8 @@ var spread = Spectral.Spread(spectrum, freqs);
 ```SpectralFeaturesExtractor``` usage example:
 
 ```C#
-var extractor = new SpectralFeaturesExtractor(signal.SamplingRate, "all", 0.032, 0.02);
+var opts = new MultiFeatureOptions { SamplingRate = signal.SamplingRate };
+var extractor = new SpectralFeaturesExtractor(opts);
 var vectors = extractor.ComputeFrom(signal);
 
 // let's examine what is available:
@@ -553,7 +573,9 @@ Keywords are case-insensitive.
 You can also add your own spectral feature with corresponding function for its calculation. This function must accept two parameters: 1) array of samples, 2) array of frequencies. Code example:
 
 ```C#
-var extractor = new SpectralFeaturesExtractor(sr, "sc", frameDuration, hopDuration);
+opts.FeatureList = "sc";
+
+var extractor = new SpectralFeaturesExtractor(opts);
 
 // let's add new feature: relative position of the first peak
 extractor.AddFeature("peakPos", FirstPeakPosition);
@@ -574,17 +596,6 @@ float FirstPeakPosition(float[] spectrum, float[] frequencies)
     return 0;
 }
 ``` 
-
-Full list of constructor parameters:
-
-- ```int samplingRate```
-- ```string featureList```
-- ```double frameDuration``` (0.0256 seconds by default)
-- ```double hopDuration``` (0.010 seconds by default)
-- ```int fftSize``` (by default 0, i.e. it will be calculated automatically as the closest power of 2 to FrameSize)
-- ```float[] frequencies``` (by default ```null```, i.e. *spectral* frequencies will be derived automatically)
-- ```WindowTypes window``` (by default, ```WindowTypes.Hamming```)
-- ```IReadOnlyDictionary<string, object> parameters``` (by default, ```null```)
 
 Dictionary of parameters may contain following keys:
 
@@ -661,7 +672,7 @@ Example of how we can add any of these methods to ```SpectralExtractor``` algori
 
 ```C#
 var extractor = new SpectralFeaturesExtractor(signal.SamplingRate, "sc", 0.045, 0.015);
-extractor.AddFeature("pitch_hss", (spectrum, fs) => { return Pitch.FromHss(spectrum, signal.SamplingRate, 80, 500); } );
+extractor.AddFeature("pitch_hss", (spectrum, fs) => Pitch.FromHss(spectrum, signal.SamplingRate, 80, 500));
 
 var vectors = extractor.ComputeFrom(signal);
 ```
@@ -671,8 +682,14 @@ var vectors = extractor.ComputeFrom(signal);
 There's also ```PitchExtractor``` class inherited from ```FeatureExtractor```. Currently, it's based only on auto-correlation technique (since this method is universal and simply works more or less well). Each feature vector in the list contains one component: "pitch".
 
 ```C#
-var sr = signal.SamplingRate;
-var extractor = new PitchExtractor(sr, 0.04, 0.01/*sec*/, 80, 500/*Hz*/);
+var opts = new PitchOptions
+{
+    SamplingRate = signal.SamplingRate,
+    FrameDuration = 0.04,
+    LowFrequency = 80/*Hz*/,
+    HighFrequency = 500/*Hz*/
+};
+var extractor = new PitchExtractor(opts);
 var pitches = extractor.ComputeFrom(signal);
 ```
 
@@ -681,8 +698,13 @@ Two last parameters in the constructor are lower and upper frequency of the rang
 If you need a pitch extractor based on other time-domain method (YIN or ZcrSchmitt) then ```TimeDomainFeatureExtractor``` class can be used. Likewise, if you need a pitch extractor based on a certain spectral method (HSS or HPS), then ```SpectralDomainFeatureExtractor``` can be used. Example:
 
 ```C# 
-var extractor = new TimeDomainFeaturesExtractor(sr, "en", 0.0256, 0.010);
-extractor.AddFeature("yin", (s, start, end) => { return Pitch.FromYin(s, start, end, 80, 500); });
+var opts = new MultiFeatureOptions
+{
+    SamplingRate = singal.SamplingRate,
+    FeatureList = "en"
+};
+var extractor = new TimeDomainFeaturesExtractor(opts);
+extractor.AddFeature("yin", (s, start, end) => Pitch.FromYin(s, start, end, 80, 500));
 
 var pitches = extractor.ComputeFrom(signal);
 ```
@@ -790,31 +812,30 @@ Since so many variations of MFCC have been developed since 1980, ```MfccExtracto
  - DCT type (1,2,3,4 normalized or not): "1", "1N", "2", "2N", etc.
  - floor value for LOG-calculations (usually it's float.Epsilon; HTK default seems to be 1.0 and in librosa 1e-10 is used)
 
-```MfccExtractor``` constructor has a lot of parameters, and there are broad possibilities for customization: you can pass your own filter bank, for instance bark bank, then the algorithm will become BFCC, or the gammatone bank, then it'll become GFCC, etc.
+For configuration use ```MfccOptions``` (<- ```FilterbankOptions``` <- ```FeatureExtractorOptions```):
 
-Full list of constructor parameters:
+```MfccOptions``` class has a lot of properties, and there are broad possibilities for customization: you can pass your own filter bank, for instance bark bank, then the algorithm will become BFCC, or the gammatone bank, then it'll become GFCC, etc.
 
-- ```int samplingRate```
-- ```int featureCount``` (number of MFCC coefficients)
-- ```double frameDuration``` (0.0256 seconds by default)
-- ```double hopDuration``` (0.010 seconds by default)
-- ```int filterbankSize``` (24 by default)
-- ```double lowFreq``` (0 by default, filter bank lower frequency)
-- ```double highFreq``` (samplingRate / 2 by default, filter bank upper frequency)
-- ```int fftSize``` (by default 0, i.e. it will be calculated automatically as the closest power of 2 to FrameSize)
-- ```float[][] filterbank``` (by default ```null```, i.e. filterbank will be generated from parameters above)
-- ```int lifterSize``` (22 by default)
-- ```double preEmphasis``` (positive pre-emphasis coefficient, by default 0 - no pre-emphasis)
-- ```bool includeEnergy``` (replace first coefficient with frame energy, false by default)
-- ```string dctType``` ("1", "1N", "2", "2N", "3", "3N", "4", "4N")
-- ```NonLinearityType nonLinearity``` (LogE, Log10, ToDecibel, CubicRoot, None)
-- ```SpectrumType spectrumType``` (Power, Magnitude, PowerNormalized, MagnitudeNormalized)
-- ```WindowTypes window``` (by default, ```WindowTypes.Hamming```)
-- ```float logFloor``` (```float.Epsilon``` by default)
+List of added properties:
+
+- ```int FeatureCount``` (number of MFCC coefficients)
+- ```int FilterBankSize``` (24 by default)
+- ```double LowFrequency``` (0 by default, filter bank lower frequency)
+- ```double HighFrequency``` (samplingRate / 2 by default, filter bank upper frequency)
+- ```int FftSize``` (by default 0, i.e. it will be calculated automatically as the closest power of 2 to FrameSize)
+- ```float[][] FilterBank``` (by default ```null```, i.e. filterbank will be generated from parameters above)
+- ```int LifterSize``` (22 by default)
+- ```string DctType``` ("1", "1N", "2", "2N", "3", "3N", "4", "4N")
+- ```NonLinearityType NonLinearity``` (0 - LogE, 1 - Log10, 2 - ToDecibel, 3 - CubicRoot, 4 - None)
+- ```SpectrumType SpectrumType``` (0 - Power, 1 - Magnitude, 2 - PowerNormalized, 3 - MagnitudeNormalized)
+- ```WindowTypes Window``` (by default, ```WindowTypes.Hamming```)
+- ```float LogFloor``` (```float.Epsilon``` by default)
+- ```bool IncludeEnergy``` (replace first coefficient with frame energy, false by default)
+- ```float LogEnergyFloor``` (replace first coefficient with frame energy, false by default)
 
 Constructor of PNCC and SPNCC extractors has one additional parameter:
 
-- ```int power``` (by default 15)
+- ```int Power``` (by default 15)
 
 If power is set to 0 then the Log(x) operation will be applied to spectrum before doing DCT-II. Otherwise the operation Pow(x, 1/power) will be applied.
 
@@ -824,9 +845,6 @@ Since PNCC involves temporal causal filtering, the first M (i.e. 2 by default) v
 
 ```C#
 var sr = signal.SamplingRate;
-
-var mfccExtractor = new MfccExtractor(sr, 13, filterbankSize: 24, preEmphasis: 0.95);
-var mfccVectors = mfccExtractor.ParallelComputeFrom(signal);
 
 var pnccExtractor = new PnccExtractor(sr, 13);
 var pnccVectors = pnccExtractor.ComputeFrom(signal, /*from*/1000, /*to*/10000 /*sample*/);
@@ -883,32 +901,37 @@ var e = new MfccExtractor(samplingRate,
 #### Additional notes
 
 - ```dctType: "2N"``` is applied by default in basically all standards of MFCC. Some authors mention type 3, and it might be the source of confusion because they mean *inverse* DCT-3N which is essentially the *direct* DCT-2N. So actually *direct DCT-2N* is used in MFCC algorithms.
-- ```includeEnergy: true``` means that the first MFCC coefficient will be replaced with ```Log(energy_of_the_frame)```. No flooring techniques are applied for log(energy) in the current version of NWaves, so if the processed block contains *only zeros* the first coefficient will have -∞ value. More on this: https://github.com/ar1st0crat/NWaves/issues/10. Personally I don't think it's a bug but if the current behaviour should be changed please let me know.
+- ```includeEnergy: true``` means that the first MFCC coefficient will be replaced with ```Log(energy_of_the_frame)```. _Prior to ver.0.9.3 no flooring techniques were applied for log(energy), so if the processed block contained *only zeros* the first coefficient had -∞ value. More on this: https://github.com/ar1st0crat/NWaves/issues/10. _
 
 
 ### FilterbankExtractor
 
-MFCC and PNCC extractors process signal using filter banks, post-process the resulting spectra and compress them using DCT. Sometimes, this last step is unnecessary and we're interested only in processed spectra. ```FilterbankExtractor``` was added to NWaves exactly for this purpose. It's just a ```MfccExtractor``` without DCT step.
+MFCC and PNCC extractors process signal using filter banks, post-process the resulting spectra and compress them using DCT. Sometimes, this last step is unnecessary and we're interested only in processed spectra. ```FilterbankExtractor``` was added to NWaves exactly for this purpose. It's just a ```MfccExtractor``` without DCT step. 
+
+For configuration use ```FilterbankOptions``` ( <- ```FeatureExtractorOptions```).
 
 ### LPC/LPCC
 
-Full list of constructor parameters:
+For LPC configuration use ```LpcOptions``` ( <- ```FeatureExtractorOptions```):
 
-- ```int samplingRate```
-- ```int order``` (LPC order, the number of coefficients will be ```order+1```)
-- ```double frameDuration``` (0.0256 seconds by default)
-- ```double hopDuration``` (0.010 seconds by default)
-- ```double preEmphasis``` (positive pre-emphasis coefficient, by default 0 - no pre-emphasis)
-- ```WindowTypes window``` (by default, ```WindowTypes.Rectangular```)
+- ```int LpcOrder``` (LPC order, the number of coefficients will be ```order+1```)
+- ```FeatureCount``` (ignored)
 
-Constructor of LPCC extractor has two additional parameters:
+For LPCC configuration use ```LpccOptions``` (<- ```LpcOptions``` <- ```FeatureExtractorOptions```):
 
-- ```int featureCount``` (number of LPCC coefficients, in general it's not equal to ```lpcOrder```)
-- ```int lifterSize``` (by default 22)
+- ```int FeatureCount``` (number of LPCC coefficients, in general it's not equal to ```LpcOrder```)
+- ```int LifterSize``` (by default 22)
 
 ```C#
-var lpcExtractor = new LpcExtractor(sr, 16, 0.050, 0.020, 0.95);
-var lpccExtractor = new LpccExtractor(sr, 16, 0.050, 0.020, lpcOrder: 8, lifterSize: 20, preEmphasis: 0.95);
+var opts = new LpccOptions
+{
+    SamplingRate = signal.SamplingRate,
+    LpcOrder = 10,
+    FeatureCount = 14,
+    LifterSize = 20
+};
+var lpcExtractor = new LpcExtractor(opts);
+var lpccExtractor = new LpccExtractor(opts);
 ```
 
 There's also a public static class ```Lpc``` with several useful methods:
@@ -926,23 +949,21 @@ Lpc.FromLsf()        // convert Line Spectral Frequencies to LPC
 
 This extractor computes Perceptual Linear Prediction coefficients (with optional RASTA filtering). The extractor produces results quite close to HTK version.
 
-The constructor has plenty of parameters:
+For configuration use ```PlpOptions``` (<- ```FilterbankOptions``` <- ```FeatureExtractorOptions```):
 
-- ```int samplingRate```
-- ```int featureCount``` (number of PLP coefficients)
-- ```double frameDuration``` (0.0256 seconds by default)
-- ```double hopDuration``` (0.010 seconds by default)
-- ```int lpcOrder``` (order of LPC)
-- ```double rasta``` (coefficient of [RASTA filter](https://github.com/ar1st0crat/NWaves/wiki/Filters#rasta-filter), 0 by default (no filtering))
-- ```int filterbankSize``` (24 by default)
-- ```double lowFreq``` (0 by default, filter bank lower frequency)
-- ```double highFreq``` (samplingRate / 2 by default, filter bank upper frequency)
-- ```int fftSize``` (0 by default, i.e. it will be calculated automatically as the closest power of 2 to FrameSize)
-- ```int lifterSize``` (0 by default, i.e. no liftering)
-- ```double preEmphasis``` (positive pre-emphasis coefficient, by default 0 - no pre-emphasis)
-- ```WindowTypes window``` (by default, ```WindowTypes.Hamming```)
-- ```float[][] filterbank``` (by default ```null```, i.e. filterbank will be generated from parameters above)
-- ```double[] centerFrequencies``` (by default ```null```, i.e. they will be autocomputed)
+- ```int FeatureCount``` (number of PLP coefficients)
+- ```int LpcOrder``` (order of LPC)
+- ```double Rasta``` (coefficient of [RASTA filter](https://github.com/ar1st0crat/NWaves/wiki/Filters#rasta-filter), 0 by default (no filtering))
+- ```int FilterBankSize``` (24 by default)
+- ```double LowFrequency``` (0 by default, filter bank lower frequency)
+- ```double HighFrequency``` (samplingRate / 2 by default, filter bank upper frequency)
+- ```int FftSize``` (0 by default, i.e. it will be calculated automatically as the closest power of 2 to FrameSize)
+- ```int LifterSize``` (0 by default, i.e. no liftering)
+- ```WindowTypes Window``` (by default, ```WindowTypes.Hamming```)
+- ```float[][] FilterBank``` (by default ```null```, i.e. filterbank will be generated from parameters above)
+- ```double[] CenterFrequencies``` (by default ```null```, i.e. they will be autocomputed)
+- ```IncludeEnergy``` (by default ```false```, i.e. the first coefficient is not replaced with log-energy)
+- ```LogEnergyFloor``` (by default ```float.Epsilon```, floor to avoid ```-∞``` in log-energy)
 
 If rasta coefficient > 0, then the extractor becomes stateful and non-parallelizable.
 
@@ -954,96 +975,107 @@ By default the bark filterbank suggested by M.Slaney is auto-generated, since ba
 var melBands = FilterBanks.MelBands(filterbankSize, fftSize, samplingRate, lowFreq, highFreq);
 var melBank = FilterBanks.Triangular(fftSize, samplingRate, melBands, null, Scale.HerzToMel);
 
-var plpExtractor = new PlpExtractor(samplingRate, ..., filterbank: melBank);
+var opts = new PlpOtions { SamplingRate = samplingRate, FilterBank = melBank };
+var plpExtractor = new PlpExtractor(opts);
 ```
 
 ### WaveletExtractor
 
-This extractor simply computes [wavelet coefficients](https://github.com/ar1st0crat/NWaves/wiki/Transforms#fast-wavelet-transform) in each frame. Wavelet name must be specified. Optionally you can set 1) the number of first coefficients that should form the resulting feature vector; 2) FWT level (by default it's autocomputed max possible level); 3) size of FWT (by default it's the nearest power of 2 to frame size).
+This extractor simply computes [wavelet coefficients](https://github.com/ar1st0crat/NWaves/wiki/Transforms#fast-wavelet-transform) in each frame.
+
+For configuration use ```WaveletOptions``` (<- ```FeatureExtractorOptions```):
+
+1) ```string WaveletName``` (by default "haar")
+2) ```int FeatureCount``` (the number of first coefficients that should form the resulting feature vector)
+3) ```FwtLevel``` (by default 0, i.e. it's autocomputed max possible level)
+4) ```FwtSize``` (by default 0, i.e. it's autocomputed nearest power of 2 to frame size).
 
 ```C#
+var opts = new WaveletOptions
+{
+    SamplingRate = signal.SamplingRate,
+    FeatureCount = 64,
+    FrameDuration = 512.0 / sr, // compute duration so that frame size = 512
+    HopDuration = 512.0 / sr,   // compute duration so that hop size = 512
+    WaveletName = "db5",
+    FwtLevel = 3
+};
 
-var sr = signal.SamplingRate;
-
-var frameDuration = 512.0 / sr;  // compute duration so that frame size = 512
-var hopDuration = 512.0 / sr;
-
-var extractor = new WaveletExtractor(sr, frameDuration, hopDuration, "db5", 64, fwtLevel: 3);
-
+var extractor = new WaveletExtractor(opts);
 var vectors = extractor.ParallelComputeFrom(signal);
 
 ```
 
 ### AMS
 
-Amplutide Modulation Spectra extractor.
+Amplitude Modulation Spectra extractor.
 
-Full list of constructor parameters:
+For configuration use ```AmsOptions``` (<- ```FeatureExtractorOptions```):
 
-- ```int samplingRate```
-- ```double frameDuration``` (0.0256 seconds by default)
-- ```double hopDuration``` (0.010 seconds by default)
-- ```int modulationFftSize``` (64 by default)
-- ```int modulationHopSize``` (4 by default)
-- ```int fftSize``` (by default 0, i.e. it will be calculated automatically as the closest power of 2 to FrameSize)
-- ```IEnumerable<float[]> featuregram``` (null by default)
-- ```float[][] filterbank``` (null by default)
-- ```double preEmphasis``` (positive pre-emphasis coefficient, by default 0 - no pre-emphasis)
-- ```WindowTypes window``` (WindowTypes.Rectangular by default)
+- ```int ModulationFftSize``` (64 by default)
+- ```int ModulationHopSize``` (4 by default)
+- ```int FftSize``` (by default 0, i.e. it will be calculated automatically as the closest power of 2 to FrameSize)
+- ```IEnumerable<float[]> Featuregram``` (null by default)
+- ```float[][] FilterBank``` (null by default)
 
 If the filterbank is specified, than it will be used for calculations:
 
 ```C#
-var extractor = new AmsExtractor(signal.SamplingRate, 0.0625, 0.02, 64, 16, filterbank);
+var opts = new AmsOptions
+{
+    SamplingRate = signal.SamplingRate,
+    FrameDuration = 0.0625,
+    HopDuration = 0.02,
+    ModulationFftSize = 64,
+    ModulationHopSize = 16,
+    FilterBank = filterbank
+};
+var extractor = new AmsExtractor(opts);
 var features = extractor.ComputeFrom(signal);
 ```
 
 You can also specify featuregram (i.e. compute AMS for various featuregrams, not only spectrograms):
 
 ```C#
-var frameSize = 0.032;
-var hopSize = 0.02;
-
-var mfccExtractor = new MfccExtractor(signal.SamplingRate, 13, frameSize, hopSize);
+var mfccExtractor = new MfccExtractor(mfccOptions);
 var vectors = mfccExtractor.ComputeFrom(signal);
 FeaturePostProcessing.NormalizeMean(vectors);
 
-var featuregram = vectors.Featuregram();
-
-var extractor = new AmsExtractor(signal.SamplingRate, frameSize, hopSize, 64, 16, featuregram);
+var opts = new AmsOptions
+{
+    SamplingRate = signal.SamplingRate,
+    Featuregram = vectors
+};
+var extractor = new AmsExtractor(opts);
 ```
 
 If neither filterbank, nor featuregram are specified then the filterbank is generated automatically in ```AmsExtractor``` as 12 overlapping mel-bands covering frequency range from 100 to 3200 Hz.
+
 
 ### Creating your own feature extractor
 
 In order to create new feature extractor, the following steps should be taken:
 
 - Create new class and inherit it from ```FeatureExtractor``` base class
+- If 
 - In constructor of the newly created class call base constructor with parameters ```samplingRate```, ```frameDuration```, ```hopDuration```, ```preEmphasis``` and ```window```
 - Override ```ProcessFrame()``` method, properties ```FeatureDescriptions``` and ```FeatureCount``` (you can also optionally override ```ComputeFrom()``` method for some exotic processing of frame sequences)
 - If the feature extractor can be parallelized, then override ```IsParallelizable``` property (set to true) and ```ParallelCopy``` virtual method. ```ParallelCopy``` must return the clone of current extractor object (with full set of identical parameters) for parallel computations.
 - Also, you can inherit from any of the existing feature extractors (they're not sealed). Moreover, all internal fields in extractor classes are intentionally made ```protected``` instead of ```private``` so that you could reuse them.
 
-For demo, let's write new extractor that computes two values in each frame: maximum and minimum absolute differences between two neighbouring samples.
+For demo, let's write new extractor that computes two values in each frame: maximum and minimum absolute differences between two neighbouring samples. The extractor won't do pre-emphasis and windowing.
 
 ```C#
 public class DeltaStatsExtractor : FeatureExtractor
 {
-    public override int FeatureCount => 2;
-
     public override List<string> FeatureDescriptions => new List<string> { "minDelta", "maxDelta" };
 
-    public DeltaStatsExtractor(int samplingRate,
-                               double frameDuration,
-                               double hopDuration,
-                               double preEmphasis = 0)
-
-        : base(samplingRate, frameDuration, hopDuration, preEmphasis, WindowTypes.Rectangular)
+    public DeltaStatsExtractor(FeatureExtractorOptions opts) : base(opts)
     {
+        FeatureCount = 2;
     }
 
-    public override float[] ProcessFrame(float[] samples)
+    public override void ProcessFrame(float[] samples, float[] features)
     {
         var minDelta = Math.Abs(samples[1] - samples[0]);
         var maxDelta = minDelta;
@@ -1056,13 +1088,20 @@ public class DeltaStatsExtractor : FeatureExtractor
             if (delta > maxDelta) maxDelta = delta;
         }
 
-        return new[] { minDelta, maxDelta };
+        features[0] = minDelta;
+        features[1] = maxDelta;
     }
 
     public override bool IsParallelizable() => true;
 
     public override FeatureExtractor ParallelCopy() =>
-              new DeltaStatsExtractor(SamplingRate, FrameDuration, HopDuration, _preEmphasis);
+              new DeltaStatsExtractor(
+                   new FeatureExtractorOptions
+                   {
+                       SamplingRate = SamplingRate,
+                       FrameDuration = FrameDuration,
+                       HopDuration = HopDuration
+                   });
 }
 ```
 
