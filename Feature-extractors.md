@@ -927,7 +927,7 @@ var e = new MfccExtractor(opts);
 #### Additional notes
 
 - ```dctType: "2N"``` is applied by default in basically all standards of MFCC. Some authors mention type 3, and it might be the source of confusion because they mean *inverse* DCT-3N which is essentially the *direct* DCT-2N. So actually *direct DCT-2N* is used in MFCC algorithms.
-- ```includeEnergy: true``` means that the first MFCC coefficient will be replaced with ```Log(energy_of_the_frame)```. _Prior to ver.0.9.3 no flooring techniques were applied for log(energy), so if the processed block contained *only zeros* the first coefficient had -∞ value. More on this: https://github.com/ar1st0crat/NWaves/issues/10. _
+- ```includeEnergy: true``` means that the first MFCC coefficient will be replaced with ```Log(energy_of_the_frame)```. _Prior to ver.0.9.3 no flooring techniques were applied for log(energy), so if the processed block contained *only zeros* the first coefficient had -∞ value. More on this: https://github.com/ar1st0crat/NWaves/issues/10._
 
 
 ### FilterbankExtractor
@@ -1085,6 +1085,7 @@ In order to create new feature extractor, the following steps should be taken:
 - Create new class and inherit it from ```FeatureExtractor``` base class
 - If your extractor needs more parameters for configuration than provided in ```FeatureExtractorOptions``` then create your class for options, inherit it from ```FeatureExtractorOptions``` and include additional parameters there
 - In constructor of the newly created class call base constructor accepting options
+- In constructor set value to ```FeatureCount``` property (required)
 - Override ```ProcessFrame()``` method and property ```FeatureDescriptions```(you can also optionally override ```ComputeFrom()``` method for some exotic processing of frame sequences)
 - If the feature extractor can be parallelized, then override ```IsParallelizable``` property (set to true) and ```ParallelCopy``` virtual method. ```ParallelCopy``` must return the clone of current extractor object (with full set of identical parameters) for parallel computations.
 - Also, you can inherit from any of the existing feature extractors (they're not sealed). Moreover, all internal fields in extractor classes are intentionally made ```protected``` instead of ```private``` so that you could reuse them.
@@ -1109,7 +1110,7 @@ public class DeltaStatsExtractor : FeatureExtractor
         var minDelta = Math.Abs(samples[1] - samples[0]);
         var maxDelta = minDelta;
 
-        for (var k = 1; k < FrameSize - 1; k++)
+        for (var k = 1; k < FrameSize - 1; k += _distance)
         {
             var delta = Math.Abs(samples[k + 1] - samples[k]);
 
