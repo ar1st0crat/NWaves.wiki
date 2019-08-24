@@ -217,7 +217,7 @@ void GotNewAudioData(float[] data)
     mfccVectors.AddRange(mfccExtractor.ComputeFrom(data));
 }
 
-List<FeatureVector> mfccVectors = new List<FeatureVector>();
+List<float[]> mfccVectors = new List<float[]>();
 
 ```
 
@@ -247,24 +247,11 @@ void GotNewAudioData(float[] data)
     }
 }
 
-var mfccVectors = new List<float[]>();
+List<float[]> mfccVectors = new List<float[]>();
 
 float[] tempBuf = new float[LargeEnoughSize]; // each portion of data should not exceed this size
 int skippedCount = 0;
 
-```
-
-Process frame:
-
-```C#
-
-float[] features;
-
-void GotNewAudioData(float[] data)
-{
-    mfccExtractor.ProcessFrame(data, features);
-    // ...
-}
 ```
 
 If there's no need to accumulate list of feature vectors, you can allocate memory for output list of feature vectors and reuse it each time:
@@ -279,6 +266,19 @@ void GotNewAudioData(float[] data)
     mfccExtractor.ComputeFrom(data, 0, data.Length, vectors);
     // ...
     // process vectors and forget about them
+}
+```
+
+Process frame:
+
+```C#
+
+float[] features;
+
+void GotNewAudioData(float[] data)
+{
+    mfccExtractor.ProcessFrame(data, features);
+    // ...
 }
 ```
 
