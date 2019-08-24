@@ -19,13 +19,11 @@
 
 All feature extractors are inherited from abstract class ```FeatureExtractor```. It's relatively complex, so first we'll consider only the most important part. The rest will be discussed in section [Creating your own feature extractor](#creating-your-own-feature-extractor).
 
-Each feature extractor has two methods for computations: 1) ```ComputeFrom()``` that takes ```float[]``` array or ```DiscreteSignal``` as input (and optionally starting and ending positions for analysis) and 2) ```ProcessFrame()``` that takes ```float[]``` array representing one frame as input and returns ```float[]``` array of computed features in this frame. Extractors can and must be reused: create extractor object once and call ```ComputeFrom()``` or ```ProcessFrame()``` method every time there's a new portion of data and new features should be calculated.
-
-```ComputeFrom()``` method decomposes signal or array of samples into sequence of frames with certain hop. So in constructor of any feature extractor at least (1) sampling rate, (2) frame duration and (3) hop duration (in seconds) must be specified.
+Each feature extractor has two methods for computations (including overloaded versions): 1) ```ComputeFrom()``` that takes ```float[]``` array or ```DiscreteSignal``` as input (and optionally starting and ending positions for analysis) and 2) ```ProcessFrame()``` that takes ```float[]``` array representing one frame as input and ```float[]``` array of computed features in this frame for output. Extractors can and must be reused: create extractor object once and call ```ComputeFrom()``` or ```ProcessFrame()``` method every time there's a new portion of data and new features should be calculated.
 
 Properties:
 
-- ```abstract int FeatureCount```
+- ```public int FeatureCount```
 - ```abstract List<string> FeatureDescriptions```
 - ```virtual List<string> DeltaFeatureDescriptions```
 - ```virtual List<string> DeltaDeltaFeatureDescriptions```
@@ -37,19 +35,34 @@ Properties:
 
 Main methods:
 
-- ```abstract float[] ProcessFrame()```
-- ```virtual List<FeatureVector> ComputeFrom()```
-- ```virtual List<FeatureVector> ParallelComputeFrom()```
+- ```abstract void ProcessFrame(float[] frame, float[] features)```
+- ```virtual List<float[]> ComputeFrom(float[] samples)```
+- ```virtual List<float[]> ParallelComputeFrom(float[] samples)```
 - ```virtual void Reset()```
+
+Feature extractors must be configured before usage. Prior to ver.0.9.3 all the configuration parameters were simply passed to constructor. As of ver.0.9.3 nicer way for configuration is provided: ```FeatureExtractorOptions``` class and its subclasses. Options class simply contains public serializable properties for each parameter of extractor and virtual method ```Errors()``` for obtaining the list of error strings describing particular validation problem. Base feature extractor accepts options object as parameter during construction and throws exception if options are invalid, with all errors merged into exception message.
 
 Example:
 
 ```C#
-var mfccExtractor = new MfccExtractor(signal.SamplingRate, 13, 0.025, 0.01);
-var mfccVectors = mfccExtractor.ComputeFrom(signal);
+var mfccOptions = new MfccOptions
+{
+    SamplingRate = 22050,
+    FeatureCount = 13,
+    FrameDuration = 0.025/*sec*/,
+    HopDuration = 0.010/*sec*/,
+    PreEmphasis = 0.97,
+    Window = WindowTypes.Hamming
+};
+
+var mfccExtractor = new MfccExtractor(mfccOptions);
+List<float[]> mfccVectors = mfccExtractor.ComputeFrom(signal);
+
 
 // process only one frame:
-float[] features = mfccExtractor.ProcessFrame(block);
+var features = new float[13];
+
+mfccExtractor.ProcessFrame(block, features);
 
 // let's say we got some more samples from external source;
 // process them with same extractor
@@ -68,10 +81,22 @@ var frameSize = mfccExtractor.FrameSize;         // 400 = 0.025 * 16000
 var hopSize = mfccExtractor.HopSize;             // 160 = 0.010 * 16000
 ```
 
-Feature extractors return collection of feature vectors (```List<FeatureVector>```). Each feature vector contains time position (in seconds) and array of features:
+```ComputeFrom()``` method decomposes signal or array of samples into sequence of frames with certain hop. So in base ```FeatureExtractorOptions``` at least (1) sampling rate, (2) frame duration and (3) hop duration (in seconds) must be specified. Window type by default is rectangular (i.e. no windowing of frames). Pre-emphasis coefficient is 0 by default (i.e. no pre-emphasis filter is applied). Feature count is also 0 by default, since there may be different ways to derive number of features in different feature extractors.
 
-- ```double TimePosition```
-- ```float[] Features```
+Feature extractors return collection of feature vectors. _Prior to ver.0.9.3 it was of type ```List<FeatureVector>```. Each feature vector contained time position (in seconds) and array of features (```double TimePosition``` and ```float[] Features```)_. As of ver.0.9.3 each feature vector is just an array of floats. Time positions (time markers) can be easily obtained like this:
+
+```C#
+var mfccs = mfccExtractor.ComputeFrom(data);
+List<double> timeMarkers = mfccExtractor.TimeMarkers(mfccs.Count);
+
+// continue computations on new data:
+
+var lastMarker = timeMarkers.Last();
+var nextMarker = lastMarker + mfccExtractor.HopDuration;
+
+mfccs = mfccExtractor.ComputeFrom(newData);
+timeMarkers = mfccExtractor.TimeMarkers(mfccs.Count, startFrom: nextMarker);
+```
 
 Also, there's an extension method ```Statistics()``` returning Dictionary with keys:
 
@@ -87,7 +112,7 @@ var variance = stats["var"];
 Feature extractors can be parallelizable, i.e. they can create their internal clones which will simultaneously process different parts of signal. In this case property ```IsParallelizable``` will return true. All available extractors in NWaves are parallelizable (except ```PnccExtractor```, ```SpnccExtractor``` and ```AmsExtractor```). For example:
 
 ```C#
-var lpcExtractor = new LpcExtractor(signal.SamplingRate, 16, 0.032, 0.015);
+var lpcExtractor = new LpcExtractor(lpcOptions);
 var lpcVectors = lpcExtractor.ParallelComputeFrom(signal);
 ```
 
@@ -193,7 +218,7 @@ void GotNewAudioData(float[] data)
     }
 }
 
-List<FeatureVector> mfccVectors = new List<FeatureVector>();
+var mfccVectors = new List<float[]>();
 
 float[] tempBuf = new float[LargeEnoughSize]; // each portion of data should not exceed this size
 int skippedCount = 0;
@@ -204,9 +229,11 @@ Process frame:
 
 ```C#
 
+float[] features;
+
 void GotNewAudioData(float[] data)
 {
-    var features = mfccExtractor.ProcessFrame(data);
+    mfccExtractor.ProcessFrame(data, faetures);
     // ...
 }
 ```
@@ -221,7 +248,7 @@ void GotNewAudioData(float[] data)
     preFilter.Process(data, data);
     data.ApplyWindow(window);
 
-    var features = mfccExtractor.ProcessFrame(data);
+    mfccExtractor.ProcessFrame(data, faetures);
     // ...
 }
 
