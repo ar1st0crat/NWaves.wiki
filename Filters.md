@@ -23,6 +23,7 @@ Contents:
 7) [Miscellaneous](#miscellaneous)
    1) [Median filter](#median-filter)
    2) [Wiener filter](#wiener-filter)
+8) [64-bit filters](#64-bit-filters)
 
 ***
 
@@ -41,7 +42,7 @@ In the most general sense, the *filter* (*system*), is basically anything that s
 
 ```IFilter``` interface defines the contract for *offline* filter, whereas ```IOnlineFilter``` defines the contract for *online* filter. The term 'offline' means that the filtering routine accepts entire signal, processes it and returns the entire signal as well (```ApplyTo()``` method). Online filters, on the other hand, allow processing sample after sample (returning each new sample immediately). Usually they maintain some state under the hood, and this state can be reset (```Reset()``` method).
 
-Ideally, all actual filters would implement both interfaces, and ```ApplyTo()``` method would simply reduce to calling the ```Process()``` method sample after sample. And this is how most filters are implemented in NWaves.
+Ideally, all actual filters would implement both interfaces, and ```ApplyTo()``` method would simply reduce to calling / inlining the ```Process()``` method sample after sample. And this is how most filters are implemented in NWaves.
 
 Filters broadly fall into two categories:
 - linear filters
@@ -221,7 +222,7 @@ var z = tf.Zeros;
 var p = tf.Poles;
 ```
 
-```GroupDelay()``` and ```PhaseDelay()``` methods evaluate the corresponding characteristics for a given transfer function. Both methods accept the size of FFT as parameter (512, by default).
+```GroupDelay()``` and ```PhaseDelay()``` methods evaluate the corresponding characteristics for a given transfer function. Both methods accept the size (that can be any positive number).
 
 ```C#
 // y[n] = x[n] + 0.5x[n - 1] + 0.2x[n - 2] + 0.8y[n - 1] - 0.3y[n - 2]
@@ -516,6 +517,8 @@ By default mode is set to ```Auto```, so NWaves will decide what method to use d
 
 Mode ```Custom``` is reserved.
 
+Note that in case of FIR offline filtering the resulting signal has length ```signal.Length + kernel.Length - 1``` according to the definition of convolution operation. _Accidental exception in ver.0.9.3 is ```PreEmphasisFilter``` that returns filtered signal having the same length as input signal (i.e. without one last sample)_.
+
 ```C#
 // difference equation for small kernels, OverlapAdd for big kernels
 var filtered = fir.ApplyFilterDirectly(signal);
@@ -586,7 +589,22 @@ for (int i = 0; i + frameSize < input.Length; i += frameSize)
 }
 ```
 
-Some filters allow changing their coefficients on-the-fly keeping the same delay line (state). In next version I'm planning to add this capability to all LTI filters.
+LTI filters allow changing their coefficients on-the-fly keeping the same delay line (state). It's very useful if the filter needs to be changed online, during its work:
+
+```C#
+// while processing
+{
+    // ...
+
+    // if necessary:
+    fir.ChangeKernel(newKernel);
+
+    iir.ChangeNumeratorCoeffs(new[] { 1, 0.2f });
+    iir.ChangeDenominatorCoeffs(new[] { 1, 0.5f, -0.3f });
+}
+```
+
+New arrays must have the same size as previous arrays of filter coefficients, otherwise no execption will be thrown, but the operation will be ignored.
 
 Also, there's a class called ```FilterChain``` that can be used for online and offline filtering if several filters should be applied one after another (i.e. connected sequentially):
 
@@ -638,7 +656,7 @@ var a = hpFilter.A;
 var b = hpFilter.B;
 ```
 
-We may change filter coefficients without re-creating the filter itself (thus preserving its state). It's very useful if the filter needs to be changed online, during its work:
+We may change filter coefficients without re-creating the filter itself (in addition to base class methods for changing coefficients directly):
 
 ```C#
 //while (new sample is available)
@@ -820,6 +838,8 @@ var filter = new PreEmphasisFilter(0.97);
 // note the sign is different! the kernel will be: {1, -0.97}
 ```
 
+Usually, pre-emphasis filters are not normalized (i.e. max value of magnitude repsonse is not 1.0). Set the optional parameter ```normalize``` in constructor to ```true``` for normalization. 
+
 #### Savitzky-Golay filter:
 
 Supported window sizes are [5, 7, 9, .., 31] (derivative kinds: 0, 1, 2):
@@ -849,8 +869,10 @@ AdaptiveFilter filter = new NlmsFilter(5, mu);
 var adapted = Enumerable.Range(0, input.Length)
                         .Select(i => filter.Process(input[i], desired[i]));
 
-var adaptedWeights = filter.Weights;
+var adaptedWeights = filter.Kernel;
 ```
+
+_Note. Prior to ver.0.9.3 all adaptive filters except ```RlsFilter``` had bugs in implementation. So update to 0.9.3 if you need correct beahviour of adaptive filters._
 
 ### Miscellaneous
 
@@ -861,3 +883,16 @@ Identical to ```scipy.signal.medfilt()```.
 #### Wiener filter
 
 Actually, not an adaptive Wiener filter. Implementation is identical to ```scipy.signal.wiener()```.
+
+### 64-bit filters
+
+The following classes are available for working with double precision:
+
+- ```IFilter64```
+- ```IOnlineFilter64```
+- ```FirFilter64```
+- ```IirFilter64```
+- ```OlsBlockConvolver64```
+- ```OlaBlockConvolver64```
+
+Algorithmically they are completely identical to their 32-bit counterparts.
