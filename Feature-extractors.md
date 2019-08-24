@@ -19,7 +19,7 @@
 
 All feature extractors are inherited from abstract class ```FeatureExtractor```. It's relatively complex, so first we'll consider only the most important part. The rest will be discussed in section [Creating your own feature extractor](#creating-your-own-feature-extractor).
 
-Each feature extractor has two methods for computations (including overloaded versions): 1) ```ComputeFrom()``` that takes ```float[]``` array or ```DiscreteSignal``` as input (and optionally starting and ending positions for analysis) and 2) ```ProcessFrame()``` that takes ```float[]``` array representing one frame as input and ```float[]``` array of computed features in this frame for output. Extractors can and must be reused: create extractor object once and call ```ComputeFrom()``` or ```ProcessFrame()``` method every time there's a new portion of data and new features should be calculated.
+Each feature extractor has two methods for computations (including overloaded versions): 1) ```ComputeFrom()``` that takes ```float[]``` array or ```DiscreteSignal``` as input (and optionally starting and ending positions for analysis) and 2) ```ProcessFrame()``` that takes ```float[]``` array representing one frame as input and output ```float[]``` array for computed features in this frame. Extractors can and must be reused: create extractor object once and call ```ComputeFrom()``` or ```ProcessFrame()``` method every time there's a new portion of data and new features should be calculated.
 
 Properties:
 
@@ -81,7 +81,38 @@ var frameSize = mfccExtractor.FrameSize;         // 400 = 0.025 * 16000
 var hopSize = mfccExtractor.HopSize;             // 160 = 0.010 * 16000
 ```
 
-```ComputeFrom()``` method decomposes signal or array of samples into sequence of frames with certain hop. So in base ```FeatureExtractorOptions``` at least (1) sampling rate, (2) frame duration and (3) hop duration (in seconds) must be specified. Window type by default is rectangular (i.e. no windowing of frames). Pre-emphasis coefficient is 0 by default (i.e. no pre-emphasis filter is applied). Feature count is also 0 by default, since there may be different ways to derive number of features in different feature extractors.
+All base properties are enumerated below:
+
+1) ```SamplingRate``` (must be specified explicitly, must be > 0)
+2) ```FrameDuration``` (0.025 by default, must be > 0)
+3) ```HopDuration``` (0.010 by default, must be > 0) 
+4) ```Window``` (WindowTypes.Rectangular by default (i.e. there's no windowing of frames))
+5) ```PreEmphasis``` (0 by default (i.e. no pre-emphasis filter is applied))
+6) ```FeatureCount``` (0 by default, since there may be different ways to derive number of features in different feature extractors).
+
+Current configuration can be saved to JSON file and then loaded from file to memory back. This is especially useful for MFCC/PNCC/PLP extractors that allow customizing lot of parameters. You may prepare several different permanent configs. Different extractors use different subclasses of ```FeatureExtractorOptions``` class, but one type can be cast to another type. In this case identical properties will be copied, other properties will simply be ignored.
+
+Example:
+
+```C#
+// serialize current MFCC config to JSON file:
+
+using (var config = new FileStream("file.json", FileMode.Create))
+{
+    config.SaveOptions(mfccOptions);
+}
+
+// open config from JSON file (cast to PLP config):
+PlpOptions options;
+using (var config = new FileStream("file.json", FileMode.Open))
+{
+    // identical fields will be copied, other fields will be ignored
+    options = config.LoadOptions<PlpOptions>();
+}
+
+// cast (identical fields will be copied, other fields will be ignored)
+options = mfccOptions.Cast<MfccOptions, PlpOptions>();
+```
 
 Feature extractors return collection of feature vectors. _Prior to ver.0.9.3 it was of type ```List<FeatureVector>```. Each feature vector contained time position (in seconds) and array of features (```double TimePosition``` and ```float[] Features```)_. As of ver.0.9.3 each feature vector is just an array of floats. Time positions (time markers) can be easily obtained like this:
 
@@ -233,10 +264,26 @@ float[] features;
 
 void GotNewAudioData(float[] data)
 {
-    mfccExtractor.ProcessFrame(data, faetures);
+    mfccExtractor.ProcessFrame(data, features);
     // ...
 }
 ```
+
+You can allocate memory for output list of feature vectors and reuse it each time:
+
+```C#
+List<float[]> vectors = new List<float[]>(100);
+for (var i = 0; i < 100; i++)
+    vectors.Add(new float[featureCount]);
+
+void GotNewAudioData(float[] data)
+{
+    mfccExtractor.ComputeFrom(data, 0, data.Length, vectors);
+    // ...
+    // process vectors and forget about them
+}
+```
+
 
 #### Important note
 
@@ -248,7 +295,7 @@ void GotNewAudioData(float[] data)
     preFilter.Process(data, data);
     data.ApplyWindow(window);
 
-    mfccExtractor.ProcessFrame(data, faetures);
+    mfccExtractor.ProcessFrame(data, features);
     // ...
 }
 
@@ -275,13 +322,20 @@ The first option is slightly slower, however it won't allocate extra memory and 
 ```C#
 // option 1:
 
-var mfccExtractor = new MfccExtractor(sr, 13, filterbankSize: 24, preEmphasis: 0.95);
+var opts = new MfccOptions
+{
+    SamplingRate = signal.SamplingRate,
+    FeatureCount = 13,
+    PreEmphasis = 0.95
+};
+var mfccExtractor = new MfccExtractor(opts);
 var mfccVectors = mfccExtractor.ComputeFrom(signal);
 
 // option 2:
 // ApplyTo() will create new signal (allocate new memory)
 
-mfccExtractor = new MfccExtractor(sr, 13, filterbankSize: 24);
+opts.PreEmphasis = 0;
+mfccExtractor = new MfccExtractor(opts);
 var pre = new PreEmphasisFilter(0.95);
 var filtered = pre.ApplyTo(signal);
 mfccVectors = mfccExtractor.ComputeFrom(filtered);
@@ -293,6 +347,8 @@ for (var i = 0; i < signal.Length; i++)
 {
     signal[i] = pre.Process(signal[i]);
 }
+// or simply:
+// pre.Process(signal.Samples, signal.Samples);
 
 mfccVectors = mfccExtractor.ComputeFrom(signal);
 ```
@@ -303,7 +359,6 @@ mfccVectors = mfccExtractor.ComputeFrom(signal);
 - Variance normalization
 - Adding deltas and delta-deltas to existing feature vector
 - Joining (merging feature vectors into one longer vector)
-- Extracting the featuregram
 
 ```C#
 FeaturePostProcessing.NormalizeMean(mfccVectors);
@@ -312,8 +367,6 @@ FeaturePostProcessing.NormalizeVariance(mfccVectors, bias: 0);
 FeaturePostProcessing.AddDeltas(mfccs, includeDeltaDelta: false);
 
 var totalVectors = FeaturePostProcessing.Join(mfccs, lpcs, lpccs);
-
-IEnumerable<float[]> featureGram = mfccs.Featuregram();
 ```
 
 The ```bias``` parameter in ```NormalizeVariance()``` method is by default equal to 1 (so estimate of variance is unbiased). This parameter is present in formula:
@@ -339,16 +392,29 @@ FeatureVector[] next = new FeatureVector[2];     // for two vectors after the la
 FeaturePostProcessing.AddDeltas(mfccs, previous, next);
 ```
 
-```Featuregram``` is an analog of ```stft.Spectrogram```. It simply skips the time positions and yields 2D representation of feature values (```float[]```) from ```List<FeatureVector>```. Note, it returns ```IEnumerable```.
-
 ### Serialization
 
 ```C#
-var mfccs = new MfccExtractor(signal.SamplingRate, 13).ComputeFrom(signal);
+var extractor = new MfccExtractor(opts);
+var mfccs = extractor.ComputeFrom(signal);
+
+// simplest format:
 
 using (var csvFile = new FileStream("mfccs.csv", FileMode.Create))
 {
     var serializer = new CsvFeatureSerializer(mfccs);
+    await serializer.SerializeAsync(csvFile);
+}
+
+
+// more detailed format:
+
+var timeMarkers = extractor.TimeMarkers(mfccs.Count);
+var header = extractor.FeatureDescriptions;
+
+using (var csvFile = new FileStream("mfccs.csv", FileMode.Create))
+{
+    var serializer = new CsvFeatureSerializer(mfccs, timeMarkers, header);
     await serializer.SerializeAsync(csvFile);
 }
 ```
