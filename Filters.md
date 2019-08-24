@@ -851,18 +851,24 @@ var savgol2 = new SavitzkyGolayFilter(17, 2);
 
 ### Adaptive filters
 
-- LmsFilter
-- NlmsFilter
-- SignLmsFilter
-- VariableStepLmsFilter
-- LmfFilter
-- NlmfFilter
-- RlsFilter
+All adaptive filters are inherited from the abstract base class ```AdaptiveFilter``` which, in turn, is derived from ```FirFilter``` class. Subclasses implement ```Process(sample, desired)``` method. Adaptive filters adapt their weights (kernels) based on a particular algorithm:
+
+- ```LmsFilter```
+- ```NlmsFilter```
+- ```SignLmsFilter```
+- ```VariableStepLmsFilter```
+- ```LmfFilter```
+- ```NlmfFilter```
+- ```RlsFilter```
 
 Example:
 
 ```C#
+float mu = 0.95f;
 AdaptiveFilter filter = new NlmsFilter(5, mu);
+
+// initialize weights if necessary (zeros by default)
+// filter.Init(weights);
 
 // suppose, we have input and desired signals
 
@@ -872,7 +878,7 @@ var adapted = Enumerable.Range(0, input.Length)
 var adaptedWeights = filter.Kernel;
 ```
 
-_Note. Prior to ver.0.9.3 all adaptive filters except ```RlsFilter``` had bugs in implementation. So update to 0.9.3 if you need correct beahviour of adaptive filters._
+_Note. Prior to ver.0.9.3 all adaptive filters except ```RlsFilter``` had bugs in implementation. So update to 0.9.3 if you need correct behaviour of adaptive filters._
 
 ### Miscellaneous
 
