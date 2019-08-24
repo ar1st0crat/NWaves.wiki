@@ -163,6 +163,11 @@ for (i = 0; i < lastCount; i++, j++)    // get last 'late' samples
 
 See also OnlineDemoForm code.
 
+For double-precision block convolution the 64-bit versions of block convolvers are available:
+
+- ```OlsBlockConvolver64```
+- ```OlaBlockConvolver64```
+
 ### Resampler
 
 ```Resampler``` class provides methods for simple decimation, interpolation, up-down resampling (for small factors) and band-limited resampling:
