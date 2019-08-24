@@ -40,7 +40,7 @@ Main methods:
 - ```virtual List<float[]> ParallelComputeFrom(float[] samples)```
 - ```virtual void Reset()```
 
-Feature extractors must be configured before usage. Prior to ver.0.9.3 all the configuration parameters were simply passed to constructor. As of ver.0.9.3 nicer way for configuration is provided: ```FeatureExtractorOptions``` class and its subclasses. Options class simply contains public serializable properties for each parameter of extractor and virtual method ```Errors()``` for obtaining the list of error strings describing particular validation problem. Base feature extractor accepts options object as parameter during construction and throws exception if options are invalid, with all errors merged into exception message.
+Feature extractors must be configured before usage. Prior to ver.0.9.3 all the configuration parameters were simply passed to constructor. As of ver.0.9.3 nicer way for configuration is provided: ```FeatureExtractorOptions``` class and its subclasses. These classes simply contain public serializable properties for each parameter of extractor and virtual method ```Errors()``` for obtaining the list of error strings describing particular validation problem. Base feature extractor accepts options object as parameter during construction and throws exception if options are invalid, with all errors merged into exception message.
 
 Example:
 
@@ -90,7 +90,7 @@ All base properties are enumerated below:
 5) ```PreEmphasis``` (0 by default (i.e. no pre-emphasis filter is applied))
 6) ```FeatureCount``` (0 by default, since there may be different ways to derive number of features in different feature extractors).
 
-Current configuration can be saved to JSON file and then loaded from file to memory back. This is especially useful for MFCC/PNCC/PLP extractors that allow customizing lot of parameters. You may prepare several different permanent configs. Different extractors use different subclasses of ```FeatureExtractorOptions``` class, but one type can be cast to another type. In this case identical properties will be copied, other properties will simply be ignored.
+Current configuration can be saved to JSON file and then loaded from file to memory back. This is especially useful for MFCC/PNCC/PLP extractors that allow customizing lot of parameters. You may prepare several different configs for permanent usage. Different extractors accept different subclasses of ```FeatureExtractorOptions``` class, but one subtype of options can be cast to another subtype. In this case identical properties will be copied, other properties will simply be ignored.
 
 Example:
 
@@ -114,7 +114,7 @@ using (var config = new FileStream("file.json", FileMode.Open))
 options = mfccOptions.Cast<MfccOptions, PlpOptions>();
 ```
 
-Feature extractors return collection of feature vectors. _Prior to ver.0.9.3 it was of type ```List<FeatureVector>```. Each feature vector contained time position (in seconds) and array of features (```double TimePosition``` and ```float[] Features```)_. As of ver.0.9.3 each feature vector is just an array of floats. Time positions (time markers) can be easily obtained like this:
+Feature extractors return collection of feature vectors. _Prior to ver.0.9.3 it was of type ```List<FeatureVector>```. Each feature vector contained time position (in seconds) and array of features (```double TimePosition``` and ```float[] Features```)_. As of ver.0.9.3 each feature vector is just an array of floats. Time positions (time markers) can be easily obtained if necessary like this:
 
 ```C#
 var mfccs = mfccExtractor.ComputeFrom(data);
@@ -267,7 +267,7 @@ void GotNewAudioData(float[] data)
 }
 ```
 
-You can allocate memory for output list of feature vectors and reuse it each time:
+If there's no need to accumulate list of feature vectors, you can allocate memory for output list of feature vectors and reuse it each time:
 
 ```C#
 List<float[]> vectors = new List<float[]>(100);
@@ -425,9 +425,9 @@ using (var csvFile = new FileStream("mfccs.csv", FileMode.Create))
 - ```SpectralFeaturesExtractor```
 - ```Mpeg7SpectralFeaturesExtractor```
 
-These extractors compute several features at once using different formulae/routines. They accept the string containing the list of feature names enumerated with any separator (',', '+', '-', ';', ':'). If the string "all" or "full" is specified then multi-extractor will compute all pre-defined features (returned by ```FeatureSet``` public property).
+These extractors compute several features at once in each frame using different formulae/routines. They accept the string containing the list of feature names enumerated with any separator (',', '+', '-', ';', ':'). If the string "all" or "full" is specified then multi-extractor will compute all pre-defined features (returned by ```FeatureSet``` public property).
 
-For configuring multi-extractors ```MultiFeatureOptions``` class is used. It adds the following properties (all of them are optional):
+For configuring multi-extractors ```MultiFeatureOptions``` class is used. It adds the following properties to base options (all of them are optional, they may be used in one particular extractor and ignored in another extractor):
 
 1) ```string FeatureList``` (by default, "all");
 2) ```int FftSize``` (0 by default, i.e. it will be auto-derived)
@@ -546,7 +546,11 @@ var spread = Spectral.Spread(spectrum, freqs);
 ```SpectralFeaturesExtractor``` usage example:
 
 ```C#
-var opts = new MultiFeatureOptions { SamplingRate = signal.SamplingRate };
+var opts = new MultiFeatureOptions
+{
+    SamplingRate = signal.SamplingRate,
+    Frequencies = freqs
+};
 var extractor = new SpectralFeaturesExtractor(opts);
 var vectors = extractor.ComputeFrom(signal);
 
@@ -658,7 +662,7 @@ pitch = Pitch.FromSpectralPeaks(signal, start, end, 80, 500 /*Hz*/);
 
 The first overloaded method accepts spectrum array. The second version accepts the signal and (optionally) the size of FFT (since it will compute spectrum). If you're not sure ignore the fftSize parameter - the method will derive it automatically.
 
-The same goes for two similar methods: HArmonic Sum Spectrum (HSS) and Harmonic Product Spectrum (HPS):
+The same goes for two similar methods: Harmonic Sum Spectrum (HSS) and Harmonic Product Spectrum (HPS):
 
 ```C#
 var pitch = Pitch.FromHss(spectrum, sr, 80, 500 /*Hz*/);
@@ -671,7 +675,7 @@ pitch = Pitch.FromHps(signal, start, end, 80, 500 /*Hz*/);
 Example of how we can add any of these methods to ```SpectralExtractor``` algorithms:
 
 ```C#
-var extractor = new SpectralFeaturesExtractor(signal.SamplingRate, "sc", 0.045, 0.015);
+var extractor = new SpectralFeaturesExtractor(opts);
 extractor.AddFeature("pitch_hss", (spectrum, fs) => Pitch.FromHss(spectrum, signal.SamplingRate, 80, 500));
 
 var vectors = extractor.ComputeFrom(signal);
@@ -693,7 +697,7 @@ var extractor = new PitchExtractor(opts);
 var pitches = extractor.ComputeFrom(signal);
 ```
 
-Two last parameters in the constructor are lower and upper frequency of the range where to find the pitch.
+Two additional properties in ```PitchOptions``` class are lower and upper frequency of the range where to find the pitch.
 
 If you need a pitch extractor based on other time-domain method (YIN or ZcrSchmitt) then ```TimeDomainFeatureExtractor``` class can be used. Likewise, if you need a pitch extractor based on a certain spectral method (HSS or HPS), then ```SpectralDomainFeatureExtractor``` can be used. Example:
 
@@ -719,7 +723,7 @@ var pitches = extractor.ComputeFrom(signal);
 
 It's a flexible extractor that allows varying almost everything. The difference between ```Mpeg7SpectralFeaturesExtractor``` and ```SpectralFeaturesExtractor``` is that former calculates spectral features from total energy in frequency **bands** while latter analyzes signal energy at particular frequencies (spectral bins). Also, optionally it allows computing harmonic features in addition to spectral features.
 
-Hence, constructors of these two classes are basically the same, except that MPEG-7 extractor accepts array of frequency bands ```Tuple<double, double, double>[]``` instead of array of frequencies.
+Hence, constructors of these two classes are basically the same, except that MPEG-7 extractor accepts array of frequency bands ```(double, double, double)[]``` instead of array of frequencies. By default, 6 octave bands are used according to MPEG-7 standard.
 
 Recognized keywords for spectral and perceptual features are:
 
@@ -746,14 +750,14 @@ Recognized keywords for harmonic features are:
 
 Harmonic features can be calculated separately, using the corresponding methods of static class ```Harmonic```.
 
-Harmonic features rely on *pitch* and *harmonic peaks* of the spectrum. Pitch track (```float[]``` array of pitches) can be precomputed by ```PitchExtractor```. In this case you can call method ```extractor.SetPitchTrack(pitchTrack)``` so that extractor will use these pre-computed values at each processing step. The second option is to calculate pitch at each step in MPEG-7 extractor itself. By default, simplest and fastest method ```Pitch.FromSpectralPeaks()``` is used for pitch evaluation. But you can set your own pitch estimating function.
+Harmonic features rely on *pitch* and *harmonic peaks* of the spectrum. Pitch track (```float[]``` array of pitches) can be precomputed by ```PitchExtractor```. In this case you can call method ```extractor.SetPitchTrack(pitchTrack)``` so that extractor will use these pre-computed values at each processing step. _Note, if you set the pitch track in extractor, then the extractor will stop being parallelizable._ The second option is to calculate pitch at each step in MPEG-7 extractor itself. By default, simplest and fastest method ```Pitch.FromSpectralPeaks()``` is used for pitch evaluation. But you can set your own pitch estimating function.
 
 Also, the method for harmonic peaks detection must be set. It has quite long signature and by default, it simply calls static method ```Harmonic.Peaks(float[] spectrum, int[] peaks, float[] peakFrequencies, int samplingRate, float pitch = -1)```. And once again, you can set your own method that should fill arrays of peak indices and peak frequencies.
 
 Phew! That was not easy. Let's take a look at the example:
 
 ```C#
-var mpeg7Extractor = new Mpeg7SpectralFeaturesExtractor(sr, "all", 0.04, 0.015);
+var mpeg7Extractor = new Mpeg7SpectralFeaturesExtractor(opts);
 mpeg7Extractor.IncludeHarmonicFeatures("all", 12, GetPitch, GetPeaks, 80, 500 /*Hz*/);
 
 // ...
@@ -782,21 +786,30 @@ In the following example spectral and perceptual features are calculated in 12 m
 
 ```C#
 var sr = signal.SamplingRate;
-var fftSize = MathUtils.NextPowerOfTwo(0.04 * sr);
 
 // 12 overlapping mel bands in frequency range [0, 4200] Hz
-var melBands = FilterBanks.MelBands(12, fftSize, sr, 0, 4200, true);
+var melBands = FilterBanks.MelBands(12, sr, 0, 4200, true);
 
-var pitchExtractor = new PitchExtractor(sr, 0.04, 0.015, high: 700/*Hz*/);
+var pitchOptions = new PitchOptions
+{
+    SamplingRate = sr,
+    FrameDuration = 0.04,
+    HopDuration = 0.015,
+    HighFrequency = 700
+};
+var pitchExtractor = new PitchExtractor(pitchOptions);
 var pitchTrack = pitchExtractor.ComputeFrom(signal)
                                .Select(p => p.Features[0])
                                .ToArray();
 
-var mpeg7Extractor = new Mpeg7SpectralFeaturesExtractor(sr, "all", 0.04, 0.015, fftSize, melBands);
+var opts = pitchOptions.Cast<PitchOptions, MultiFeatureOptions>();
+opts.FrequencyBands = melBands
+
+var mpeg7Extractor = new Mpeg7SpectralFeaturesExtractor(opts);
 mpeg7Extractor.IncludeHarmonicFeatures("all");
 mpeg7Extractor.SetPitchTrack(pitchTrack);
 
-var mpeg7Vectors = mpeg7Extractor.ParallelComputeFrom(signal);
+var mpeg7Vectors = mpeg7Extractor.ComputeFrom(signal);
 
 var harmonicFeatures = mpeg7Extractor.HarmonicSet;
 // ""hcentroid, hspread, inharmonicity, oer, t1+t2+t3";"
@@ -816,7 +829,7 @@ For configuration use ```MfccOptions``` (<- ```FilterbankOptions``` <- ```Featur
 
 ```MfccOptions``` class has a lot of properties, and there are broad possibilities for customization: you can pass your own filter bank, for instance bark bank, then the algorithm will become BFCC, or the gammatone bank, then it'll become GFCC, etc.
 
-List of added properties:
+List of additional properties:
 
 - ```int FeatureCount``` (number of MFCC coefficients)
 - ```int FilterBankSize``` (24 by default)
@@ -831,9 +844,9 @@ List of added properties:
 - ```WindowTypes Window``` (by default, ```WindowTypes.Hamming```)
 - ```float LogFloor``` (```float.Epsilon``` by default)
 - ```bool IncludeEnergy``` (replace first coefficient with frame energy, false by default)
-- ```float LogEnergyFloor``` (replace first coefficient with frame energy, false by default)
+- ```float LogEnergyFloor``` (by default ```float.Epsilon```, floor to avoid ```-∞``` in log-energy
 
-Constructor of PNCC and SPNCC extractors has one additional parameter:
+```PnccOptions``` class used for PNCC and SPNCC extractors is similar and has one additional parameter:
 
 - ```int Power``` (by default 15)
 
@@ -846,30 +859,38 @@ Since PNCC involves temporal causal filtering, the first M (i.e. 2 by default) v
 ```C#
 var sr = signal.SamplingRate;
 
-var pnccExtractor = new PnccExtractor(sr, 13);
+var pnccExtractor = new PnccExtractor(pnccOptions);
 var pnccVectors = pnccExtractor.ComputeFrom(signal, /*from*/1000, /*to*/10000 /*sample*/);
 FeaturePostProcessing.NormalizeMean(pnccVectors);
 ```
 
-Default filter bank is *triangular overlapping mel-bands*. If you specify your own filter bank, then parameters ```lowFreq```, ```highFreq``` and ```filterbankSize``` will be ignored. For example, let's change mel-bands to bark-bands and obtain actually a BFCC extractor:
+Default filter bank in MFCC is *triangular overlapping mel-bands*. If you specify your own filter bank, then parameters ```LowFrequency```, ```HighFrequency``` and ```FilterBankSize``` will be ignored. The same goes for PLP/PNCC/SPNCC. For example, let's change mel-bands to bark-bands and obtain actually a BFCC extractor:
 
 ```C#
-var barkbands = FilterBanks.BarkBands(16, 512, sr, 100/*Hz*/, 6500/*Hz*/, overlap: true);
+var barkbands = FilterBanks.BarkBands(16, sr, 100/*Hz*/, 6500/*Hz*/, overlap: true);
 var barkbank = FilterBanks.Triangular(512, sr, barkbands);
 
-var bfccExtractor = new MfccExtractor(sr, 13, filterbank: barkbank, preEmphasis: 0.95);
+var bfccOptions = new MfccOptions
+{
+    SamplingRate = signal.SamplingRate,
+    FeatureCount = 13,
+    FilterBank = barkbank
+};
+var bfccExtractor = new MfccExtractor(bfccOptions);
 var bfccVectors = bfccExtractor.ParallelComputeFrom(signal);
 ```
 
-Still, manual configuration of filter banks can be very annoying and error-prone. There are two basic standards in MFCC computations: **MFCC-FB24** (HTK, Kaldi) and **MFCC-FB40** (Slaney's Auditory Toolbox, Librosa). Luckily, there are two ```MfccExtractor``` subclasses in NWaves created just for that: ```MfccExtractorHtk``` and ```MfccExtractorSlaney```. These extractors were thoroughly tested against HTK and librosa, and they give similar results (there are some minor discrepancies, though).
+Still, manual configuration of filter banks can be very annoying and error-prone. There are two basic standards in MFCC computations: **MFCC-FB24** (HTK, Kaldi) and **MFCC-FB40** (Slaney's Auditory Toolbox, Librosa). Luckily, there are two ```MfccOptions``` subclasses in NWaves created just for that: ```MfccHtkOptions``` and ```MfccSlaneyOptions```. The extractors based on these configs were thoroughly tested against HTK and librosa, and they gave similar results (there are some minor discrepancies, though).
 
-For constructing both of these objects you need to specify only the basic parameters of filterbanks, and their weights will be created then automatically:
+For constructing both of these objects you need to specify only the basic parameters of filterbanks, and their weights will be created then automatically. Due to this special initialization scheme, parameters must be given in constructor (although they can still be changed later using properties):
 
 ```C#
 // possible configurations:
 
-var mfccHtk = new MfccExtractorHtk(16000, 13, filterbankSize: 26, lowFreq: 200, highFreq: 6000);
-var mfccSlaney = new MfccExtractorSlaney(16000, 13, lowFreq: 200);
+var mfccHtkOptions = new MfccHtkOptions(16000, 13, 0.025, 200, 6800);
+var mfccSlaneyOptions = new MfccSlaneyOptions(16000, 13, 0.025, 200, 6800);
+
+// parameters are: sampling rate, number of coeffs, frame duration, low/high frequency
 
 ```
 
@@ -884,18 +905,23 @@ var melBank = FilterBanks.MelBankSlaney(filterbankSize, fftSize, samplingRate, l
 
 // filterbank 2) librosa: Htk = True
 
-var melBands = FilterBanks.MelBands(filterbankSize, fftSize, samplingRate, lowFreq, highFreq);
+var melBands = FilterBanks.MelBands(filterbankSize, samplingRate, lowFreq, highFreq);
 var melBank = FilterBanks.Triangular(fftSize, samplingRate, melBands, null, Scale.HerzToMel);
 
 // ================================================================================================
 
 // and the extractor is:
 
-var e = new MfccExtractor(samplingRate,
-                          featureCount,
-                          filterbank: melBank,
-                          nonLinearity: NonLinearityType.ToDecibel,
-                          logFloor: 1e-10f, ...);
+var opts = new MfccOptions
+{
+    SamplingRate = samplingRate,
+    FeatureCount = featureCount,
+    Filterbank = melBank,
+    NonLinearity = NonLinearityType.ToDecibel,
+    LogFloor = 1e-10f,
+    //...
+};
+var e = new MfccExtractor(opts);
 ```
 
 #### Additional notes
@@ -1057,22 +1083,25 @@ If neither filterbank, nor featuregram are specified then the filterbank is gene
 In order to create new feature extractor, the following steps should be taken:
 
 - Create new class and inherit it from ```FeatureExtractor``` base class
-- If 
-- In constructor of the newly created class call base constructor with parameters ```samplingRate```, ```frameDuration```, ```hopDuration```, ```preEmphasis``` and ```window```
-- Override ```ProcessFrame()``` method, properties ```FeatureDescriptions``` and ```FeatureCount``` (you can also optionally override ```ComputeFrom()``` method for some exotic processing of frame sequences)
+- If your extractor needs more parameters for configuration than provided in ```FeatureExtractorOptions``` then create your class for options, inherit it from ```FeatureExtractorOptions``` and include additional parameters there
+- In constructor of the newly created class call base constructor accepting options
+- Override ```ProcessFrame()``` method and property ```FeatureDescriptions```(you can also optionally override ```ComputeFrom()``` method for some exotic processing of frame sequences)
 - If the feature extractor can be parallelized, then override ```IsParallelizable``` property (set to true) and ```ParallelCopy``` virtual method. ```ParallelCopy``` must return the clone of current extractor object (with full set of identical parameters) for parallel computations.
 - Also, you can inherit from any of the existing feature extractors (they're not sealed). Moreover, all internal fields in extractor classes are intentionally made ```protected``` instead of ```private``` so that you could reuse them.
 
-For demo, let's write new extractor that computes two values in each frame: maximum and minimum absolute differences between two neighbouring samples. The extractor won't do pre-emphasis and windowing.
+For demo, let's write new extractor that computes two values in each frame: maximum and minimum absolute differences between two neighbouring samples. Let's also assume we need additional parameter - distance between two neighbouring samples and it must be not less than 1.
 
 ```C#
 public class DeltaStatsExtractor : FeatureExtractor
 {
+    private readonly int _distance;
+
     public override List<string> FeatureDescriptions => new List<string> { "minDelta", "maxDelta" };
 
-    public DeltaStatsExtractor(FeatureExtractorOptions opts) : base(opts)
+    public DeltaStatsExtractor(DeltaStatsOptions opts) : base(opts)
     {
         FeatureCount = 2;
+        _distance = opts.Distance;
     }
 
     public override void ProcessFrame(float[] samples, float[] features)
@@ -1096,12 +1125,32 @@ public class DeltaStatsExtractor : FeatureExtractor
 
     public override FeatureExtractor ParallelCopy() =>
               new DeltaStatsExtractor(
-                   new FeatureExtractorOptions
+                   new DeltaStatsOptions
                    {
                        SamplingRate = SamplingRate,
                        FrameDuration = FrameDuration,
-                       HopDuration = HopDuration
+                       HopDuration = HopDuration,
+                       PreEmphasis = _preEmphasis,
+                       Window = _window,
+                       Distance = _distance
                    });
+}
+
+[DataContract]
+public class DeltaStatsOptions : FeatureExtractorOptions
+{
+    [DataMember]
+    public int Distance { get; set; } = 1;
+
+    public override List<string> Errors
+    {
+        get
+        {
+            var errors = base.Errors;
+            if (Distance < 1) errors.Add("Distance must be not less than 1");
+            return errors;
+        }
+    }
 }
 ```
 
