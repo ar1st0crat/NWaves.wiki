@@ -47,7 +47,7 @@ Example:
 ```C#
 var mfccOptions = new MfccOptions
 {
-    SamplingRate = 22050,
+    SamplingRate = 16000,
     FeatureCount = 13,
     FrameDuration = 0.025/*sec*/,
     HopDuration = 0.010/*sec*/,
@@ -70,13 +70,13 @@ mfccExtractor.ProcessFrame(block, features);
 
 var newVectors = mfccExtractor.ComputeFrom(samples, 100, samples.Length);
 
-// (supposing that signal sampling rate is 16000 Hz)
 // properties:
 
 var count = mfccExtractor.FeatureCount;          // 13
 var names = mfccExtractor.FeatureDescriptions;   // { "mfcc0", "mfcc1", ..., "mfcc12" }
 var frameDuration = mfccExtractor.FrameDuration; // 0.025
 var hopDuration = mfccExtractor.HopDuration;     // 0.010
+var sr = mfccExtractor.SamplingRate;             // 16000 (Hz)
 var frameSize = mfccExtractor.FrameSize;         // 400 = 0.025 * 16000
 var hopSize = mfccExtractor.HopSize;             // 160 = 0.010 * 16000
 ```
@@ -891,9 +891,10 @@ For constructing both of these objects you need to specify only the basic parame
 
 var mfccHtkOptions = new MfccHtkOptions(16000, 13, 0.025, 200, 6800);
 var mfccSlaneyOptions = new MfccSlaneyOptions(16000, 13, 0.025, 200, 6800);
-
 // parameters are: sampling rate, number of coeffs, frame duration, low/high frequency
 
+var mfccExtractor1 = new MfccExtractor(mfccHtkOptions);
+var mfccExtractor2 = new MfccExtractor(mfccSlaneyOptions);
 ```
 
 The following configs are close analogs of Librosa extractors (2 modes):
