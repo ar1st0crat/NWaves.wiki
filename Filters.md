@@ -500,7 +500,8 @@ Polyphase filter kernels can be retrieved from two properties:
 
 LTI filtering can be carried out one of the following ways:
 
-- directly (implement difference equation in a loop)
+- call ```Process(sample)``` in a loop
+- directly (straightforward implementation of the difference equation)
 - overlap-add block convolution
 - overlap-save block convolution
 - custom modes
@@ -513,15 +514,16 @@ The second parameter in offline filtering method ```ApplyTo()``` is of type ```e
 - OverlapSave
 - Custom
 
-By default mode is set to ```Auto```, so NWaves will decide what method to use depending on the filter type and kernel size, and most of the time there's no need to tweak this parameter. Rules are simple: IIR filters always use ```DifferenceEquation``` mode. FIR filters with kernel size less than 64 use ```DifferenceEquation``` mode, otherwise ```OverlapAdd```.
+By default mode is set to ```Auto```, so NWaves will decide what method to use depending on the filter type and kernel size, and most of the time there's no need to tweak this parameter. Rules are simple: with ```Auto``` mode, all IIR filters and those FIR filters that have kernel size less than 64, always call ```Process(sample)``` in a loop. FIR filters with kernel size starting from 64 samples switch to ```OverlapSave``` mode (it'll be faster).
 
 Mode ```Custom``` is reserved.
 
 Note that in case of FIR offline filtering the resulting signal has length ```signal.Length + kernel.Length - 1``` according to the definition of convolution operation. _Accidental exception in ver.0.9.3 is ```PreEmphasisFilter``` that returns filtered signal having the same length as input signal (i.e. without one last sample)_.
 
 ```C#
-// difference equation for small kernels, OverlapAdd for big kernels
-var filtered = fir.ApplyFilterDirectly(signal);
+// Process(sample) in loop -  for small kernels, OverlapAdd - for big kernels
+// filtered.Length = signal.Length + kernel.Length - 1
+var filtered = fir.ApplyTo(signal);
 
 // difference equation
 filtered = fir.ApplyFilterDirectly(signal, FilteringMethod.DifferenceEquation);
@@ -531,14 +533,27 @@ filtered = fir.ApplyTo(signal, FilteringMethod.OverlapSave);
 filtered = fir.ApplyTo(signal, FilteringMethod.OverlapAdd);
 
 
-// difference equation always
-filtered = iir.ApplyFilterDirectly(signal);
+// Process(sample) in loop; filtered.Length = signal.Length
+filtered = iir.ApplyTo(signal);
 
 // overlap save / add (not common option for IIR, since impulse reponse will be truncated)
 filtered = iir.ApplyTo(signal, FilteringMethod.OverlapSave);
 filtered = iir.ApplyTo(signal, FilteringMethod.OverlapAdd);
 
 ```
+
+You can change the minimum kernel length for automatic switching to ```OverlapSave``` mode:
+
+```C#
+var fir = DesignFilter.FirWinLp(31, 0.16);
+
+fir.KernelSizeForBlockConvolution = 31;
+var filtered = fir.ApplyTo(signal);
+// OverlapSave
+
+```
+
+Note, the FFT size in block convolution modes will always be autocomputed as the ```nearest power of two (kernelSize * 4)```. If you want to set other parameters then use ```OlsBlockConvolver``` or ```OlaBlockConvolver``` directly and configure them in constructors.
 
 #### Online filtering
 
