@@ -149,6 +149,10 @@ var lpcVectors = lpcExtractor.ParallelComputeFrom(signal);
 
 ```ParallelComputeFrom``` method has one additional parameter ```parallelThreads```. By default, ```parallelThreads = 0``` which means that all CPU cores will be involved in computations. Under the hood, ```ParallelComputeFrom``` method creates (N-1) *copies* of the current extractor, splits data into N chunks and each copy processes its own chunk (N = number of parallel threads). Thus, the method was introduced mainly for processing long signals; for small arrays it's quite an overhead.
 
+**Important note**
+
+Feature extractors are not thread-safe! ```ParallelComputeFrom()``` method takes this into account (so it's safe), but if you're going to do your own parallel computations [don't use the same extractor instance in different threads](https://github.com/ar1st0crat/NWaves/issues/16#issuecomment-563429366)
+
 
 ### Best practices
 
