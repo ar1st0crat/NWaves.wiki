@@ -3,6 +3,8 @@
 - [planned] Add 3D audio functionality (stereo pan, HRTF)
 - [planned] Add Karplus-Strong builder
 - [planned] Add MDCT
+- Add ```Fft.InverseNorm()``` and ```RealFft.InverseNorm()``` methods
+- Bugfix: correct results of ```RealFft.Inverse()``` (results of previous implementation should be multiplied by 2)
 
 ### Version 0.9.3
 
