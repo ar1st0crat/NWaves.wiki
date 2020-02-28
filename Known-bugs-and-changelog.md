@@ -3,6 +3,11 @@
 - [planned] Add 3D audio functionality (stereo pan, HRTF)
 - [planned] Add Karplus-Strong builder
 - [planned] Add MDCT
+
+### Version 0.9.3.1
+
+- Add ```ZiFilter``` class / ```TransferFunction.Zi()``` method
+- Modify ```DesignFilter.IirBsTf()``` function to produce MATLAB/sciPy-like results
 - Add ```Fft.InverseNorm()``` and ```RealFft.InverseNorm()``` methods
 - Bugfix: correct results of ```RealFft.Inverse()``` (results of previous implementation should be multiplied by 2)
 
