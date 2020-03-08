@@ -1,17 +1,22 @@
-#### *Version 0.9.4*
+#### *Version 0.9.5*
 
 - [planned] Add 3D audio functionality (stereo pan, HRTF)
 
-### Version 0.9.3.1
+### Version 0.9.4
 
-- Add ```ZiFilter``` class / ```TransferFunction.Zi()``` method
+- Add ```ZiFilter``` class / ```TransferFunction.Zi``` property
+- Add methods for ```TransferFunction <-> StateSpace``` conversion
 - Modify ```DesignFilter.IirBsTf()``` function to produce MATLAB/sciPy-like results
+- Add ```FastDct``` family (DCT implementations via FFT for large sizes)
+- Add ```Mdct``` and ```FastMdct``` classes (Modified DCT)
 - Add ```KarplusStrongBuilder``` / ```KarplusStrongDrumBuilder``` classes
 - Add ```PadSynthBuilder``` class
+- Add ```StereoFilter``` class for convenient filtering of data in interleaved buffers
 - Add ```Scale.NoteToFreq()``` / ```Scale.FreqToNote()``` methods
 - Add ```Fft.InverseNorm()``` and ```RealFft.InverseNorm()``` methods
+- Bugfix: correct gain in ```TfToSos()``` method
 - Bugfix: correct results of ```RealFft.Inverse()``` (results of previous implementation should be multiplied by 2)
-- [planned] Add ```Mdct``` and ```FastDct``` classes
+
 
 ### Version 0.9.3
 
