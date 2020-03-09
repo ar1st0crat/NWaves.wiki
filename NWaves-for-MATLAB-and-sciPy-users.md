@@ -261,10 +261,13 @@ var y = filter.ApplyTo(x);
 # cutoff freqs are in range [0..1]:
 # fc = 2*f / fs
 
-h1 = firwin(order, 0.2, window='blackman')
-h2 = firwin(order, 0.2, pass_zero=False)
+h1 = firwin(order, 0.2,
+            window='blackman')
+h2 = firwin(order, 0.2,
+            pass_zero=False)
 h3 = firwin(order, [0.2, 0.6])
-h4 = firwin(order, [0.2, 0.6], pass_zero=False)
+h4 = firwin(order, [0.2, 0.6],
+            pass_zero=False)
 ```
 
 </td>
