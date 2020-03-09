@@ -1,8 +1,7 @@
-*To be continued...*
 
 <table>
 <tr>
-<td> scipy.signal </td> <td> NWaves </td>
+<td width="30%"> scipy.signal </td> <td> NWaves </td>
 </tr>
 <tr>
 <td colspan="2">
@@ -79,8 +78,8 @@ num, den = zpk2tf(z, p, k)
 <td>
 
 ```C#
-ComplexDiscreteSignal z, p; // fill real & imag parts
-double k;
+// fill real & imag parts
+ComplexDiscreteSignal z, p;
 
 var tf = new TransferFunction(z, p, k);
 var num = tf.Numerator;
@@ -160,23 +159,61 @@ var den = tf.Denominator;
 <td> 
 
 ```Python
-y = scipy.signal.filtfilt(num, den, x)
+y = lfilter(num, den, x)
+```
+</td>
+<td>
+
+```C#
+var filter = new IirFilter(num, den);
+// or if den == [1]:
+// var filter = new FirFilter(num);
+var y = filter.ApplyTo(x);
+```
+
+</td>
+</tr>
+
+<tr>
+<td> 
+
+```Python
+y = lfilter(num, den, x, zi=zi)
 ```
 </td>
 <td>
 
 ```C#
 var filter = new ZiFilter(num, den);
-var y = filter.ZeroPhase(x);
+filter.Init(zi);
+var y = filter.ApplyTo(x);
 ```
 
 </td>
+</tr>
 
 <tr>
 <td> 
 
 ```Python
-y = scipy.signal.filtfilt(num, den, x)
+zi = lfilter_zi(num, den)
+```
+</td>
+<td>
+
+```C#
+var tf = new TransferFunction(num, den);
+var zi = tf.Zi;
+```
+
+</td>
+</tr>
+
+<tr>
+<td> 
+
+```Python
+y = filtfilt(num, den, x)
 ```
 </td>
 <td>
@@ -193,7 +230,7 @@ var y = filter.ZeroPhase(x);
 <td> 
 
 ```Python
-y = scipy.signal.sosfilt(sos, x)
+y = sosfilt(sos, x)
 ```
 
 </td>
@@ -204,6 +241,65 @@ var tf = new TransferFunction(num, den);
 var sos = DesignFilter.TfToSos(tf);
 var filter = new FilterChain(sos);
 var y = filter.ApplyTo(x);
+```
+
+</td>
+</tr>
+
+<tr>
+<td colspan="2">
+
+#### Filter design
+
+</td>
+</tr>
+
+<tr>
+<td> 
+
+```Python
+# cutoff freqs are in range [0..1]:
+# fc = 2*f / fs
+
+h1 = firwin(order, 0.2, window='blackman')
+h2 = firwin(order, 0.2, pass_zero=False)
+h3 = firwin(order, [0.2, 0.6])
+h4 = firwin(order, [0.2, 0.6], pass_zero=False)
+```
+
+</td>
+<td>
+
+```C#
+// cutoff freqs are in range [0, 0.5]:
+// fc = f / fs
+
+var tf1 = DesignFilter.FirWinLp(order, 0.1);
+var h1 = tf1.Numerator;
+var tf2 = DesignFilter.FirWinHp(order, 0.1, WindowTypes.Hamming);
+var h2 = tf2.Numerator;
+var tf3 = DesignFilter.FirWinBs(order, 0.1,0.3, WindowTypes.Hamming);
+var h3 = tf3.Numerator;
+var tf4 = DesignFilter.FirWinBp(order, 0.1,0.3, WindowTypes.Hamming);
+var h4 = tf4.Numerator;
+```
+
+</td>
+</tr>
+
+<tr>
+<td> 
+
+```Python
+w, h = freqz(num, den, 1024)
+```
+
+</td>
+<td>
+
+```C#
+var tf = new TransferFunction(num, den);
+var h = tf.FrequencyResponse(1024).Magnitude;
 ```
 
 </td>
