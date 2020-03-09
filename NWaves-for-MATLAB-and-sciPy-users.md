@@ -277,14 +277,13 @@ h4 = firwin(order, [0.2, 0.6],
 // cutoff freqs are in range [0, 0.5]:
 // fc = f / fs
 
-var tf1 = DesignFilter.FirWinLp(order, 0.1);
-var h1 = tf1.Numerator;
-var tf2 = DesignFilter.FirWinHp(order, 0.1, WindowTypes.Hamming);
-var h2 = tf2.Numerator;
-var tf3 = DesignFilter.FirWinBs(order, 0.1,0.3, WindowTypes.Hamming);
-var h3 = tf3.Numerator;
-var tf4 = DesignFilter.FirWinBp(order, 0.1,0.3, WindowTypes.Hamming);
-var h4 = tf4.Numerator;
+var h1 = DesignFilter.FirWinLp(order, 0.1);
+var h2 = DesignFilter.FirWinHp(order, 0.1,
+                      WindowTypes.Hamming);
+var h3 = DesignFilter.FirWinBs(order, 0.1, 0.3,
+                      WindowTypes.Hamming);
+var h4 = DesignFilter.FirWinBp(order, 0.1, 0.3,
+                      WindowTypes.Hamming);
 ```
 
 </td>
