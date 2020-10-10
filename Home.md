@@ -1,9 +1,11 @@
 Welcome to the NWaves wiki!
 
 ___ 
-[Known bugs and Changelog](https://github.com/ar1st0crat/NWaves/wiki/Known-bugs-and-changelog)
+[Known bugs and Changelog](https://github.com/ar1st0crat/NWaves/wiki/Known-bugs-and-changelog) (must read)
 ___
 [NWaves for MATLAB/sciPy users](https://github.com/ar1st0crat/NWaves/wiki/NWaves-for-MATLAB-and-sciPy-users)
+
+[Notes for non-experts in DSP](https://github.com/ar1st0crat/NWaves/wiki/Notes-for-non~experts-in-DSP) (must read)
 ___
 
 Contents:
