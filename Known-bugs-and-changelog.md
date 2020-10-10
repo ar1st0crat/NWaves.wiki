@@ -1,6 +1,14 @@
 #### *Version 0.9.5*
 
 - [planned] Add 3D audio functionality (stereo pan, HRTF)
+- [planned] Allow even order of FIR filters
+- [planned] Fractional delay filters
+- [planned] Add FadeIn/FadeOut functionality in signal builders
+- [planned] Use ```Span``` in certain parts of the code (should test it carefully)
+- [planned] Multi-target package to .NET Standard 2.0 and 2.1 (mainly, because of FastSpan)
+- [planned] Work on NWaves.Viz (separate package for cross-platform visualization / exporting to bmp files)
+- [planned] Various minor enhancements / bugfixes
+
 
 ### Version 0.9.4
 
