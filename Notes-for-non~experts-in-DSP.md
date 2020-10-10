@@ -1,4 +1,4 @@
-This chapter is based on the most common issues/questions asked by NWaves users.
+This chapter is based on the most common questions asked by NWaves users.
 
 There are some not obvious usage and performance tips, so feel free to ask questions!
 
@@ -33,8 +33,13 @@ var lpf = DesignFilter.FirWinLp(order, f);
 
 ```
 
+Now the filter is ready to be applied to input data.
 
-Reset filter.
+*Offline processing* means that filter processes entire signal / array and produces new signal as output.
+
+*Online processing* means that filter processes data sample after sample (or chunk after chunk).
+
+Filters have state, so call ```filter.Reset()``` if you need to start filtering new data "from scratch".
 
 ```C#
 // preferred way for offline filtering:
@@ -43,16 +48,29 @@ var filtered = filter.ApplyTo(signal);
 // online filtering:
 // foreach (sample)
 //    filteredSample = filter.Process(sample)
+//
+// or new chunk is available:
+//
+// float[] output = new float[MAX];
+//
+// void ProcessData(float[] data)
+//{
+//    filter.Process(data, output);
+//}
 ```
 
 #### Second-Order Sections (SOS)
 
+With IIR filters it's often preferable to work with their SOS decompositions.
+
+Read more here:
+
 https://colab.research.google.com/drive/1A_y7sTt3qJoQMyhSv-tOT_pv6-pk4a8d?usp=sharing
+
 
 #### Single precision vs. double precision
 
-In most cases. While coding filtering operations I was thinking more about audio processing, so default versions of functions operate on data with single precision, which is usually sufficient in "audio cases". But actually NWaves was intended to be a universal DSP lib.
-However, NWaves contains classes for filtering with double precision.
+In most cases single precision is sufficient for filtering operations, so NWaves classes/functions operate on data with single precision. However, alternative classes for filtering with double precision are also available (we're talking here about *filtering* operation itself; filter design and analysis is always done with double precision). They can be found in ```Filters.Base64``` namespace (+ ```OlsBlockConvolver64``` and ```OlaBlockConvolver64```):
 
 ```C#
 var tf = new Filters.Butterworth.BandPassFilter(4f/250, 8f/ 250, 5).Tf;
@@ -74,14 +92,44 @@ var filtered = signal.Samples.Select(s => filter.Process(s));
 
 // while (double_sample)
 //     filteredSample = filter.Process(double_sample)
-//     you can downcast filteredSample to float if you need
+//     we can downcast filteredSample to float if we need
 
 ```
 
 
 ### I want to get MFCC like in Kaldi/HTK
 
-TODO
+Use ```MfccExtractor``` class with ```MfccHtkOptions```:
+
+```C#
+var samplingRate = 16000;//Hz
+var featureCount = 13;
+var lowFreq = 200;//Hz
+var highFreq = 6800;//Hz
+var frameDuration = 0.025;//seconds
+
+var opts = new MfccHtkOptions(samplingRate, featureCount, frameDuration, lowFreq, highFreq)
+{
+    HopDuration = 0.010,//seconds
+};
+
+var extractor = new MfccExtractor(opts);
+var mfccs = extractor.ParallelComputeFrom(signal);
+```
+
+Keep in mind that HTK does the following pre-processing: zero-mean and pre-emphasis. Turn these settings off in HTK config if possible, because HTK does this pre-processing per frame instead of entire signal (which is weird given that frames overlap).
+
+Also, HTK DOESN't normalize signal! If it's normalized then multiply by 32768 before processing:
+
+```C#
+    signal.Amplify(32768);
+    var mfccs = extractor.ComputeFrom(signal);
+```
+
+[It's really a mess (( ](https://github.com/ar1st0crat/NWaves/blob/fc2bd3c2410e97881ef45fcc3eb324ba075820a3/NWaves.DemoForms/MfccForm.cs#L210-L302)
+
+There are even more MFCC options - [read here](https://github.com/ar1st0crat/NWaves/wiki/Feature-extractors#mfccpncc)
+
 
 ### I want to get MFCC like in librosa
 
@@ -93,9 +141,9 @@ This parameter essentially defines the weights of mel-filterbank (HTK-style or S
 
 - centering
 
-In NWaves, like in many other frameworks, frames are not centered the way they are in librosa (in fact, I don't quite understand its purpose...), so this parameter must be set to False.
+In NWaves, like in many other frameworks, frames are not centered the way they are centered by default in librosa (in fact, I don't quite understand this 'centering' thing in librosa), so this parameter must be set to False.
 
-Let's just consider an example. Say we have the following setup in librosa:
+Let's consider an example. Say we have the following setup in librosa:
 
 ```Python
 mfccs = librosa.feature.mfcc(y, sr, n_mfcc=13,
@@ -133,7 +181,9 @@ var opts = new MfccOptions
     DctType="2N",
     LifterSize = 0
 };
-var e = new MfccExtractor(opts);
+
+var extractor = new MfccExtractor(opts);
+var mfccs = extractor.ParallelComputeFrom(signal);
 ```
 
 And there are even more options - [read here](https://github.com/ar1st0crat/NWaves/wiki/Feature-extractors#mfccpncc)
@@ -141,9 +191,44 @@ And there are even more options - [read here](https://github.com/ar1st0crat/NWav
 
 ### What's the most efficient way of processing data online?
 
-TODO
+FIR filters:
 
-(FilterChain, Block convolvers)
+If filter order exceeds 70-80, don't call ```filter.Process(sample)```. SWitch to block convolvers instead:
+
+```C#
+var kernel = DesignFilter.FirWinLp(431, 0.12);
+var filter = new FirFilter(kernel);
+
+var blockConvolver = OlsBlockConvolver.FromFilter(filter, 2048);
+// usually the second parameter is approx. 4N, where N is filter order
+
+// or without creating filter object:
+var blockConvolver = OlsBlockConvolver(kernel, 2048);
+```
+
+```C#
+// processing loop:
+// while new input sample is available
+{
+    var outputSample = blockConvolver.Process(sample);
+}
+
+// or:
+// while new input buffer is available
+{
+    blockConvolver.Process(input, output);
+}
+```
+
+
+IIR:
+
+SOS -> FilterChain
+
+Spectral analysis:
+
+reuse memory whenever possible (output buffer).
+
 
 ### MfccExtractor produces strange results
 
