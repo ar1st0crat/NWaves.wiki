@@ -1,13 +1,17 @@
 #### *Version 0.9.5*
 
+- Add methods for fractional delay FIR filter design
+- Add code for designing even-sized FIR filters
 - [planned] Add 3D audio functionality (stereo pan, HRTF)
-- [planned] Allow even order of FIR filters
-- [planned] Fractional delay filters
 - [planned] Add FadeIn/FadeOut functionality in signal builders
 - [planned] Use ```Span``` in certain parts of the code (should test it carefully)
-- [planned] Multi-target package to .NET Standard 2.0 and 2.1 (mainly, because of FastSpan)
-- [planned] Work on NWaves.Viz (separate package for cross-platform visualization / exporting to bmp files)
-- [planned] Various minor enhancements / bugfixes
+- [planned] Multi-target package to .NET Standard 2.0 and 2.1 (mainly, because of FastSpan) / .NET 5
+- [planned] **NWaves.Viz** (separate package for cross-platform visualization / exporting to bmp files)
+- Various minor enhancements / bugfixes:
+   - implement 'perfect reconstruction' mode in inverse STFT
+   - add normalization flag in ```Stft.Spectrogram()``` method
+   - add ```DiscreteSignal.Unit()``` and ```DiscreteSignal.Reverse()``` methods
+   - add ```EstimateGain()``` method and methods for filter processing with user-specified gain
 
 
 ### Version 0.9.4
