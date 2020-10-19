@@ -155,29 +155,29 @@ n_fft=1024, hop_length=int(0.010*sr), center=False)
 In NWaves it is equivalent to:
 
 ```C#
-int sr = 22050;                  // sampling rate
+int sr = 22050;           // sampling rate
 int fftSize = 1024;
 double lowFreq = 100;     // if not specified, will be 0
-double highFreq = 8000; // if not specified, will be samplingRate / 2
-int filterbankSize = 40;     // or 24 for htk=true (usually)
+double highFreq = 8000;   // if not specified, will be samplingRate / 2
+int filterbankSize = 40;  // or 24 for htk=true (usually)
 
-// if 'htk' parameter in librosa will be set to False:
-var melBank1 = FilterBanks.MelBankSlaney(filterbankSize, fftSize, sr, lowFreq, highFreq);
+// if 'htk=False' in librosa:
+var melBank = FilterBanks.MelBankSlaney(filterbankSize, fftSize, sr, lowFreq, highFreq);
 
-// if 'htk' parameter in librosa will be set to True:
-var melBands = FilterBanks.MelBands(filterbankSize, sr, lowFreq, highFreq);
-var melBank2 = FilterBanks.Triangular(fftSize, sr, melBands, null, Scale.HerzToMel);
+// if 'htk' parameter in librosa will be set to True, replace the previous line with these lines:
+// var melBands = FilterBanks.MelBands(filterbankSize, sr, lowFreq, highFreq);
+// var melBankHtk = FilterBanks.Triangular(fftSize, sr, melBands, null, Scale.HerzToMel);
 
 var opts = new MfccOptions
 {
     SamplingRate = sr,
     FrameDuration = (double)fftSize / sr,
     HopDuration = 0.010,
-    FeatureCount = 12,
-    Filterbank = melBank1,  // or MelBank2
+    FeatureCount = 13,
+    Filterbank = melBank,              // or melBankHtk if htk=True
     NonLinearity = NonLinearityType.ToDecibel, // mandatory
     Window = WindowTypes.Hamming,     // in librosa 'hann' is by default
-    LogFloor = 1e-10f,  // mandatory
+    LogFloor = 1e-10f,                // mandatory
     DctType="2N",
     LifterSize = 0
 };
