@@ -2,8 +2,8 @@
 
 - Add methods for fractional delay FIR filter design
 - Add code for designing even-sized FIR filters
+- Add ```FadeInOutBuilder``` class
 - _[planned] Add 3D audio functionality (stereo pan, HRTF)_
-- _[planned] Add FadeIn/FadeOut functionality in signal builders_
 - _[planned] Use ```Span``` in certain parts of the code (should test it carefully)_
 - _[planned] Multi-target package to .NET Standard 2.0 and 2.1 (mainly, because of FastSpan) / .NET 5_
 - _[planned] **NWaves.Viz** (separate package for cross-platform visualization / exporting to bmp files)_
@@ -15,6 +15,9 @@
    - ```WaveFile``` constructor doesn't close underlying stream
    - change type of TF zeros and poles to ```Complex[]```. Methods accepting ```ComplexDiscreteSignal``` objects are not removed.
    - add overloaded constructor: ```var zsignal = new ComplexDiscreteSignal(1, tf.Zeros);```
+   - add faster implementation of median filter
+   - add ```FilterChain64``` and ```StereoFilter64``` classes
+   - fix bug with magnitude doubling in ```OlaBlockConvolver64```/```OlsBlockConvolver64```
 
 ### Version 0.9.4
 
