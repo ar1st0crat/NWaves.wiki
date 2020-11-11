@@ -213,7 +213,8 @@ var zi = tf.Zi;
 <td> 
 
 ```Python
-y = filtfilt(num, den, x)
+p = 3*(max(len(num), len(den))-1)
+y = filtfilt(num, den, x, padlen=p)
 ```
 </td>
 <td>
