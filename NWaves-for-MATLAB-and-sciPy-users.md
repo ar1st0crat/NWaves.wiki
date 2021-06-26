@@ -34,6 +34,28 @@ var k = tf.Gain;
 <td> 
 
 ```Python
+num, den = zpk2tf(z, p, k)
+```
+
+</td>
+<td>
+
+```C#
+Complex[] z = new [] { ... }; // zeros
+Complex[] p = new [] { ... }; // poles
+
+var tf = new TransferFunction(z, p, k);
+var num = tf.Numerator;
+var den = tf.Denominator;
+```
+
+</td>
+</tr>
+
+<tr>
+<td> 
+
+```Python
 sos = tf2sos(num, den)
 ```
 
@@ -62,28 +84,6 @@ A, B, C, D = tf2ss(num, den)
 var tf = new TransferFunction(num, den);
 var ss = tf.StateSpace;
 // then get ss.A, ss.B, ss.C, ss.D
-```
-
-</td>
-</tr>
-
-<tr>
-<td> 
-
-```Python
-num, den = zpk2tf(z, p, k)
-```
-
-</td>
-<td>
-
-```C#
-// fill real & imag parts
-ComplexDiscreteSignal z, p;
-
-var tf = new TransferFunction(z, p, k);
-var num = tf.Numerator;
-var den = tf.Denominator;
 ```
 
 </td>
