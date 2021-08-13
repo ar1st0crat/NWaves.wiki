@@ -2,7 +2,7 @@
 
 - Multi-target package to .NET Standard 2.0 and .NET 5
 - Add ```Fft / RealFft``` methods taking ```Span``` as input
-- Add 3D audio functionality (stereo panning, ITD-ILD, binaural panning)
+- Add 3D/Stereo audio functionality (stereo panning, ITD-ILD, binaural panning)
 - Add benchmarks
 - Add ```OnlineFeatureExtractor``` class
 - Add methods for fractional delay FIR filter design
@@ -11,10 +11,10 @@
 - Add IIR filter design methods ```IirNotch / IirPeak / IirCombNotch / IirCombPeak``` 
 - Add ```FractionalDelayLine``` class with more interpolation options (cubic, Thiran)
 - Add ```WetDryMixer``` class
-- _[planned] Implement more distortion modes_
-- _[planned] Add chromatogram_
-- _[planned] Add wave shaper_
-- _[planned] Add limiter / compressor_
+- Implement more distortion modes
+- Add ```WaveShaper``` class
+- Add ```DynamicsProcessor``` class (limiter/compressor/expander/noise gate)
+- _[planned] Add Chroma() and Chromagram() methods_
 - Various minor enhancements / bugfixes:
    - implement 'perfect reconstruction' mode in inverse STFT
    - add normalization flag in ```Stft.Spectrogram()``` method
@@ -26,6 +26,7 @@
    - add faster implementation of median filter
    - add ```FilterChain64``` and ```StereoFilter64``` classes
    - fix bug with magnitude doubling in ```OlaBlockConvolver64```/```OlsBlockConvolver64```
+   - fix bug in ```EnvelopeFollower.Process()``` method
    - add ```Wavelet``` constructor with user-defined wavelet coefficients
    - rename ```WindowTypes``` enum to ```WindowType```
 
