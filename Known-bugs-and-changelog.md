@@ -1,9 +1,10 @@
-#### *Version 0.9.5*
+### Version 0.9.5
 
 - Multi-target package to .NET Standard 2.0 and .NET 5
 - Add ```Fft / RealFft``` methods taking ```Span``` as input
-- Add 3D/Stereo audio functionality (stereo panning, ITD-ILD, binaural panning)
+- Add 3D/Stereo audio functionality (stereo panning, stereo and ping-pong delay, ITD-ILD, binaural panning)
 - Add benchmarks
+- Accelerate ```IirFilter```, Butterworth, Elliptic, Chebyshev filters
 - Add ```OnlineFeatureExtractor``` class
 - Add methods for fractional delay FIR filter design
 - Add code for designing even-sized FIR filters
@@ -13,8 +14,10 @@
 - Add ```WetDryMixer``` class
 - Implement more distortion modes
 - Add ```WaveShaper``` class
+- Add ```BitCrusherEffect``` class
 - Add ```DynamicsProcessor``` class (limiter/compressor/expander/noise gate)
-- _[planned] Add Chroma() and Chromagram() methods_
+- Add ```Filterbanks.Chroma()``` method and ```ChromaFeatureExtractor``` class
+- Add ```Welch()``` and ```LombScargle()``` methods for evaluating periodograms
 - Various minor enhancements / bugfixes:
    - implement 'perfect reconstruction' mode in inverse STFT
    - add normalization flag in ```Stft.Spectrogram()``` method
