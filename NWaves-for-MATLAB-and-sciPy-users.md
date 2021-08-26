@@ -280,11 +280,11 @@ h4 = firwin(order, [0.2, 0.6],
 
 var h1 = DesignFilter.FirWinLp(order, 0.1);
 var h2 = DesignFilter.FirWinHp(order, 0.1,
-                      WindowTypes.Hamming);
+                      WindowType.Hamming);
 var h3 = DesignFilter.FirWinBs(order, 0.1, 0.3,
-                      WindowTypes.Hamming);
+                      WindowType.Hamming);
 var h4 = DesignFilter.FirWinBp(order, 0.1, 0.3,
-                      WindowTypes.Hamming);
+                      WindowType.Hamming);
 ```
 
 </td>
