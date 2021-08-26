@@ -284,7 +284,7 @@ You need to specify uniformly sampled frequency response (magnitude and optional
 
 ```C#
 double[] kernel1 = DesignFilter.Fir(43, magnitudeResponse);
-double[] kernel2 = DesignFilter.Fir(43, magnitudeResponse, phaseResponse, windowTypes.Kaiser);
+double[] kernel2 = DesignFilter.Fir(43, magnitudeResponse, phaseResponse, windowType.Kaiser);
 
 // for filtering:
 var lowpass1 = new FirFilter(kernel1);
@@ -299,9 +299,9 @@ var lowpass2 = new FirFilter(new TransferFunction(kernel2));
 ```C#
 // design LP, HP, BP, BS filters:
 
-double[] lpKernel = DesignFilter.FirWinLp(123, 0.12, windowTypes.Kaiser);
+double[] lpKernel = DesignFilter.FirWinLp(123, 0.12, windowType.Kaiser);
 double[] hpKernel = DesignFilter.FirWinHp(97,  0.32);
-double[] bpKernel = DesignFilter.FirWinBp(317, 0.32, 0.42, windowTypes.Kaiser);
+double[] bpKernel = DesignFilter.FirWinBp(317, 0.32, 0.42, windowType.Kaiser);
 double[] bsKernel = DesignFilter.FirWinBs(239, 0.32, 0.42);
 
 // for filtering:
