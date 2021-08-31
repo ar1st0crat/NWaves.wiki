@@ -1,5 +1,7 @@
 Static class ```FilterBanks``` provides methods for obtaining the most widely used *frequency bands* as well as the *general shapes* of frequency responses (weights) of filters that can be used in various filter bank systems.
 
+### Frequency bands
+
 The frequency band is essentially the tuple of three values ```(double, double, double)``` (left frequency, center frequency, right frequency of the band). Center frequencies may be distributed uniformly according to one of the following widely used and well-known scales:
 
  - Herz bands
@@ -128,7 +130,14 @@ var filterbank = FilterBanks.Triangular(fftSize, samplingRate, melBands, vtln, S
 
 ```
 
-Gammatone filter bank does not follow the general scheme described above. There's no method for generating frequency ERB-bands. Instead, all frequency responses are generated at once like this:
+There are also filter banks that do not follow the general scheme described above:
+
+- Gammatone (ERB)
+- Slaney mel filters
+- Slaney bark filters
+- Chroma filters
+
+For these filter banks there are no methods for generating frequency bands. Instead, all frequency responses are generated at once like this:
 
 ```C#
 var filterbank = FilterBanks.Erb(filterCount, fftSize, samplingRate, lowFreq, highFreq);
@@ -145,9 +154,30 @@ var melbank = FilterBanks.MelBankSlaney(filterCount, fftSize, samplingRate, lowF
 var barkbank = FilterBanks.BarkBankSlaney(filterCount, fftSize, samplingRate, lowFreq, highFreq);
 ```
 
+And chroma banks can be obtained like this:
+
+```C#
+var chromabank = Chroma(fftSize, samplingRate, chromaCount, tuning, centerOctave, octaveWidth, norm, baseC);
+```
+
+The variety of parameters is mostly for compliance with ```librosa```:
+
+```C#
+var chromabank = Chroma(fftSize, samplingRate);
+
+// chromaCount = 12;
+// tuning = 0.0;
+// centerOctave = 5.0;
+// octaveWidth = 2;
+// norm = 2;
+// baseC = true;
+```
+
 ***
 
-Next, let's see how previously evaluated filter banks can be applied to spectra and spectrograms.
+### Applying filter banks
+
+Let's see how previously evaluated filter banks can be applied to spectra and spectrograms.
 
 ```Apply()``` method calculates total spectral energy in each frequency band and fills the corresponding array (3rd parameter):
 
