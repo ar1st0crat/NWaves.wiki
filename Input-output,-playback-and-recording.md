@@ -1,6 +1,6 @@
 At the moment, PCM WAV is the only audio format supported in NWaves library. For transcoding files of any other format (mp3/ogg/flac) to WAV, some external tools can be used, like FFmpeg.
 
-For the sake of universality, NWaves does not work with files per se, but it reads/writes from/to general .NET ```Stream``` object. It can be any stream - in particular, ```FileStream``` or ```MemoryStream```.
+For the sake of universality, NWaves does not work with files per se, but it provides the special ```WaveFile``` class for reading/writing from/to general .NET ```Stream``` objects. It can be any stream - in particular, ```FileStream``` or ```MemoryStream```. _As of ver.0.9.5 signals can be read/written from/to ```byte[]``` as well_.
 
 Example of loading a signal from wave file:
 
@@ -13,6 +13,19 @@ using (var stream = new FileStream("sample.wav", FileMode.Open))
     var waveFile = new WaveFile(stream);
     signal = waveFile[Channels.Left];
 }
+```
+
+**Note.** ```WaveFile``` is not intended to be a "wrapper around the stream", or to acquire any resource (thus, it doesn't implement ```IDisposable``` interface, for example, and it doesn't affect the underlying stream). It's more like a "constructor of signals in memory based on data from the stream" and its lifetime is not synchronized with the stream whatsoever. Maybe the better name for it would be something like ```WaveContainer```. The following code is functionally identical to the previous one, and it shows that no resource is acquired by ```WaveFile```:
+
+```C#
+WaveFile waveFile;
+
+using (var stream = new FileStream("sample.wav", FileMode.Open))
+{
+    waveFile = new WaveFile(stream);
+}
+
+var signal = waveFile[Channels.Left];
 ```
 
 WAV-container can store several signals (1 - mono, 2 - stereo, etc.).
@@ -32,7 +45,7 @@ var signalInterleaved = waveFile[Channels.Interleave];
 
 signalLeft = waveFile.Signals[0];   // Channels.Left
 signalRight = waveFile.Signals[1];  // Channels.Right
-signalThird = waveFile.Signals[2];  // if it exists
+signalThird = waveFile.Signals[(Channels)2];  // if it exists
 
 ```
 By default the sample values are normalized by the maximum bit depth value onto range [-1, 1]. If you need to work with original sample values, set the parameter ```normalized``` in ```WaveFile``` constructor to false:
@@ -64,9 +77,10 @@ Supported bit depths are { 8, 16, 24, 32 }.
 Example of saving one signal to wave file (mono):
 
 ```C#
+var waveFile = new WaveFile(signal, 24);
+
 using (var stream = new FileStream("saved_mono.wav", FileMode.Create))
 {
-    var waveFile = new WaveFile(signal, 24);
     waveFile.SaveTo(stream);
 }
 ```
@@ -76,9 +90,10 @@ The second parameter is optional and represents the *bit depth*, or number of bi
 Saving two signals to wave file (stereo):
 
 ```C#
+var waveFile = new WaveFile(new [] { signal1, signal2 });
+
 using (var stream = new FileStream("saved_stereo.wav", FileMode.Create))
 {
-    var waveFile = new WaveFile(new [] { signal1, signal2 });
     waveFile.SaveTo(stream);
 }
 ```
@@ -117,7 +132,7 @@ while (_isRecording)
 }
 ```
 
-[See code of Xamarin demo application](https://github.com/ar1st0crat/NWaves/blob/master/NWaves.DemoXamarin/NWaves.DemoXamarin.Android/DependencyServices/AudioService.cs).
+[See code of Xamarin demo application](https://github.com/ar1st0crat/NWaves.Samples/blob/main/NWaves.DemoXamarin/NWaves.DemoXamarin.Android/DependencyServices/AudioService.cs).
 
 ### Playing and recording (Windows only)
 
