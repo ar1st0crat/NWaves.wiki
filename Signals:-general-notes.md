@@ -73,12 +73,14 @@ non-mutating:
 - z = s.Copy()
 - z = s.ToComplex()
 
-mutating:
+mutating (in-place):
 
 - s.Amplify(1.5f)
 - s.Attenuate(2)
+- s.Reverse()
 - s.HalfRectify()
 - s.FullRectify()
+- s.NormalizeMax()
 
 describing:
 
@@ -90,6 +92,11 @@ describing:
 - s.ZeroCrossingRate(512, 1024)
 - s.Entropy()
 - s.Entropy(512, 1024)
+
+static methods:
+
+- DiscreteSignal.Unit(128)
+- DiscreteSignal.Constant(value, 128)
 
 #### Examples:
 
@@ -109,7 +116,7 @@ var normSignal = s - mean;
 normSignal.Attenuate(sigma);
 ```
 
-Note that each intermediate non-mutating operation allocates new memory, so if you're not going to need these temporary signals, it can become too wasteful of memory if they are very large. Switch to arrays in these situations and handle them manually. NWaves offers many overloaded methods both for arrays and signals, so you can work almost always with ```float[]``` arrays and don't use ```DiscreteSignal``` at all. Anyway, the construction of a signal from an array costs nothing.
+Note that each intermediate non-mutating operation allocates new memory, so if you're not going to need these temporary signals, it can become too wasteful of memory if they are very large. Switch to arrays in these situations and handle them manually. NWaves offers many overloaded methods both for arrays and signals, so you can work almost always with ```float[]``` arrays and don't use ```DiscreteSignal``` at all. Anyway, the _construction_ of a signal from an array costs nothing (by default).
 
 #### Details
 
@@ -137,6 +144,12 @@ var shifted = signal.Delay(-2);
 ```
 
 Indexing ```s[100, 612]``` is like slicing in Python: create copy of the signal starting at index 100 and ending at index 612 exclusively.
+
+```DiscreteSignal.Unit(128)``` returns 128-sample unit impulse signal, i.e. ```{ 1, 0, 0, 0, ..., 0 }```.
+
+```DiscreteSignal.Constant(2, 128)``` returns 128-sample constant signal, i.e. ```{2, 2, 2, 2, ..., 2}```.
+
+```s.NormalizeMax()``` normalizes signal by max absolute value. Signals loaded from WAVE files are normalized by default by 2^15. Sometimes there's a need to normalize by max absolute value (i.e. after calling ```s.NormalizeMax()``` the max sample will have value 1 (or -1)).
 
 ```s.Energy(512, 1024)``` means: compute energy of the signal ```s``` from sample with start index 512 to sample with end index 1024 (exclusively). Other features (rms, zcr, entropy) also can be computed for the entire signal and only for some fragment of a signal.
 
@@ -166,7 +179,7 @@ Otherwise, exceptions are thrown.
 
 ## ComplexDiscreteSignal
 
-This class is used in filter design & analysis. For example, the complex frequency response of an LTI filter is the object of ```ComplexDiscreteSignal``` class. It is a wrapper around two arrays of *doubles* representing real and imaginary parts of complex values.
+This class is a wrapper around two arrays of *doubles* representing real and imaginary parts of complex values.
 
 Properties:
 
