@@ -1,5 +1,7 @@
 **Signal builder** is a special object whose purpose is generating signals of a certain waveform. This object has state and can generate sample after sample (*online generation*) as well as entire signals at once (*offline generation*), set constructing parameters and reset its state.
 
+## Usage
+
 All signal builders inherit from abstract class ```SignalBuilder``` providing two main methods for signal generation:
 
 - builder.NextSample()
@@ -107,12 +109,38 @@ At the moment, there are 14 ready-to-use signal builders in NWaves.
 | *RampBuilder*         | "slope", "k"        | "intercept", "b"    |                        |                      |
 | *SincBuilder*         | "min", "low", "lo"  | "max", "high", "hi" | "frequency", "freq"    |                      |
 | *ChirpBuilder*        | "frequency", "freq" | "min", "low", "lo"  | "f0", "freq0", "start" | "f1", "freq1", "end" |
+| *PadSynthBuilder*     | "frequency", "freq" | "fftsize", "size"   | "bandwidth", "bw"      | "scale", "bwscale"   |
+| *KarplusStrongBuilder*| "frequency", "freq" | "stretch", "s"      | "feedback", "a"        |                      |
+| *KarplusStrongDrumBuilder*| "frequency", "freq" | "stretch", "s"      | "feedback", "a"        | "probability", "prob"  |
 
 For example, the cell "min", "low", "lo" means that the corresponding signal builder will recognize all these three keywords as the minimum amplitude value for a signal to be generated.
 
 Note. ```WaveTableBuilder``` doesn't have parameters, and the array of samples (i.e. wavetable) must be passed to constructor. The samples will be looped.
 
 Note. ```AdsrBuilder``` generates exponential ADSR envelope. Optional parameters represent the exponential slope at each corresponding stage. Defaults are 0.2 (and they're OK). There is also parameter ```attackAmp``` (or ```amp```) that represents the gain of attack part of ADSR curve (by default, it's 1.5).
+
+Note. ```PadSynthBuilder``` also provides method ```SetAmplitudes(float[] amplitudes)``` for specifying [amplitude harmonics](https://github.com/ar1st0crat/vue-pad-synth). 
+
+
+### FadeInOutBuilder
+
+```FadeInOutBuilder``` is the special decorator for other signal builders that adds fade-in and -out behaviour.
+
+```C#
+sound = new FadeInOutBuilder(
+          new PadSynthBuilder()
+               .SetParameter("fftsize", _config.FftSize)
+               .SetParameter("freq", freq)
+               .SetAmplitudes(_config.Amplitudes)
+               .OfLength(_sampleRate * _config.Seconds)
+               .SampledAt(_sampleRate))
+       .In(0.1)    // 100 msec
+       .Out(0.5);  // 500 msec
+```
+
+During offline signal generation fading out will start automatically in the end of the signal. In online scenarios the method ```FadeOut()``` can be called to start fading-out. Properties ```FadeStarted``` and ```FadeFinished``` indicate the state of fading-out.
+
+[Usage example (synthesizer)](https://github.com/ar1st0crat/NWaves.Synthesizer/blob/master/NWaves.Synthesizer/Services/SynthesizerService.cs)
 
 ## How to write your own signal builder
 
