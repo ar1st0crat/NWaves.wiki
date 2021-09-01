@@ -140,7 +140,11 @@ Fft.Shift(array);
 ```C#
 var stft = new Stft(1024, 250);
 var timefreq = stft.Direct(signal);
-var reconstructed = stft.Inverse(timefreq);
+
+var (realSpectrum1, imagSpectrum1) = timefreq[0];
+var (realSpectrum2, imagSpectrum2) = timefreq[1];
+
+//...
 ```
 
 The first parameter in the constructor is the window size. The second parameter is the hop size that can be any arbitrary positive value. The third parameter is the type of a window function. By default Hann window is used due to its "good" mathematical properties, so don't change it unless you do some exotic processing. The fourth parameter is the size of FFT. If you don't specify this parameter _**or**_ if you specify the value less than the window size, then FFT size will be calculated as the nearest power of 2 to window size.
@@ -148,9 +152,31 @@ The first parameter in the constructor is the window size. The second parameter 
 The result of direct STFT has type ```List<(float[], float[])>```, i.e. collection of spectra. Each spectrum is represented with two arrays containing real and imaginary parts of spectral components. This collection contains all necessary data for inverse STFT. Often this information is redundant, and we need to evaluate only the so called *spectrogram* of a signal which is essentially a sequence of power spectra. In this case we'd use the ```Spectrogram``` method that returns simply the ```List<float[]>```:
 
 ```C#
-var stft = new Stft(512, 256);
+var stft = new Stft(512, 128);
 var spectrogram = stft.Spectrogram(signal);
+
+float[] powerSpectrum1 = spectrogram[0];   // of size (fftSize / 2 + 1)
+float[] powerSpectrum2 = spectrogram[1];   // of size (fftSize / 2 + 1)
+float[] powerSpectrum3 = spectrogram[2];   // of size (fftSize / 2 + 1)
+
+// ...
 ```
+
+If the ```normalize``` parameter in ```Spectrogram()``` method is set to ```true```, then each power spectrum will be normalized by FFT size.
+
+```Stft.Inverse()``` method essentially does the reconstruction of the signal from STFT spectra obtained by ```Stft.Direct()```:
+
+```C#
+
+float[] reconstructedPerfect = stft.Inverse(timefreq);
+float[] reconstructed = stft.Inverse(timefreq, false);
+
+//...
+```
+
+The second parameter is the "perfect reconstruction flag". If it's set to false, there will be insignificant discrepancies between the initial and reconstructed signals (at the beginning and at the end of the signal). However, perfect reconstruction requires more memory.
+
+Method ```AveragePeriodogram()``` returns one averaged power spectrum in STFT sequence. It differs from the ```Spectrogram()``` method, because it's more memory-efficient (it doesn't store all spectra in memory).
 
 Sometimes it's convenient to work with STFT results in Magnitude-Phase form:
 
@@ -177,7 +203,8 @@ Samples can be reconstructed from Magnitude-Phase:
 
 ```C#
 
-float[] reconstructed = stft.ReconstructMagnitudePhase(magPhase);
+float[] reconstructedPerfect = stft.ReconstructMagnitudePhase(magPhase);
+float[] reconstructed = stft.ReconstructMagnitudePhase(magPhase, false);
 
 ```
 
@@ -322,13 +349,36 @@ Supported wavelets are:
  - Symlet ("sym2", "sym3", "sym4", ..., "sym20")
  - Coiflet ("coif1", "coif2", "coif3", "coif4", "coif5")
 
+Or just create custom wavelet from coefficients:
+
+```C#
+
+float[] loD;
+float[] hiD;
+float[] loR;
+float[] hiR;
+
+// ... fill arrays ...
+
+var w = new Wavelet(loD, hiD, loR, hiR);
+
+var name = w.Name;  // "custom"
+var lD = w.LoD;     // loD array
+var hD = w.HiD;     // hiD array
+var lR = w.LoR;     // loR array
+var hR = w.HiR;     // hiR array
+
+```
+
+
 #### DCT transformers
 
-There are several different well-known DCTs. In NWaves DCTs of type I-IV are implemented. They are fully compliant with scipy/MATLAB equivalents. DCT classes implement three methods of ```IDct``` interface:
+There are several different well-known DCTs. In NWaves DCTs of type I-IV and MDCT (modified DCT) are implemented. They are fully compliant with scipy/MATLAB equivalents. DCT classes implement four methods of ```IDct``` interface:
 
 - Direct
 - Inverse
 - DirectNorm (normalized DCT)
+- InverseNorm (normalized IDCT)
 
 ```C#
 var input = new float[20];  // fill it with values
@@ -353,9 +403,41 @@ var dct4 = new Dct4(20);   // type IV
 dct4.Direct(input, output);
 dct4.DirectNorm(input, output);
 dct4.Inverse(output, input);
+
+var mdct = new Mdct(20);   // MDCT
+mdct.Direct(input, output);
+mdct.DirectNorm(input, output);
+mdct.Inverse(output, input);
 ```
 
-For large arrays DCT can be computed more efficiently via FFT.
+For large arrays DCT can be computed more efficiently via FFT using classes prefixed with ```Fast```:
+
+```C#
+
+var input = new float[256];  // fill it with values
+var output = new float[32];  // take 32 compressed values
+
+var dct2 = new FastDct2(256);   // type II
+dct2.Direct(input, output);
+dct2.DirectNorm(input, output);
+dct2.Inverse(output, input);
+
+var dct3 = new FastDct3(256);   // type III
+dct3.Direct(input, output);
+dct3.DirectNorm(input, output);
+dct3.Inverse(output, input);
+
+var dct4 = new FastDct4(256);   // type IV
+dct4.Direct(input, output);
+dct4.DirectNorm(input, output);
+dct4.Inverse(output, input);
+
+var mdct = new FastMdct(256);   // MDCT
+mdct.Direct(input, output);
+mdct.DirectNorm(input, output);
+mdct.Inverse(output, input);
+
+```
 
 #### Hartley transformer
 
@@ -480,7 +562,7 @@ float[] array = { 1, 2, 3, 4, 5, 6, 7, 8 };
 Complex secondFftTerm = new Goertzel(8).Direct(array, 2);
 ```
 
-## Efficient spectral processing
+### Efficient spectral processing
 
 In previous cases the result of each transform was a newly created object of the ```DiscreteSignal``` class. If the sequence of blocks must be processed then it's better to work with reusable arrays in memory (all output and intermediate results will be stored in reusable arrays, i.e. there will be *no* unnecessary memory allocations):
 
@@ -534,7 +616,7 @@ for (var pos = 0; pos + fftSize < signal.Length; pos += hopSize)
 }
 ```
 
-#### 64-bit FFT
+### 64-bit FFT
 
 In filter design and analysis we're dealing with *doubles* (64 bit). Therefore, 64-bit version of complex and real FFT was added to library. It can be used just like its 32-bit counterpart, however, only ```Direct()``` and ```Inverse``` methods are available:
 
@@ -559,7 +641,7 @@ fft.Inverse(real, imag);
 // ...
 ```
 
-#### FFT with Span
+### FFT with Span
 
 In .NET 5 version of NWaves you'll find one more implementation of FFT direct/inverse methods working with samples in the form of ```Span<float>```:
 
