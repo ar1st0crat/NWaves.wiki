@@ -12,9 +12,13 @@ Currently, the following basic digital transforms are implemented:
 - [Goertzel algorithm for evaluation of one particular FFT term](#goertzel-algorithm)
 
 Also read this:
+
 - [Efficient spectral processing](#efficient-spectral-processing)
 - [Window functions](#window-functions)
 - [64-bit FFT](#64-bit-fft)
+- [FFT with Span&lt;float&gt;](#fft-with-span)
+
+___
 
 For each transform there's a corresponding transformer object. Each transformer object has ```Direct()``` and ```Inverse()``` methods.
 
@@ -35,13 +39,22 @@ There are two classes providing FFT functionality:
 
 They give same results for real inputs. Most likely, you'll be working with real inputs, so in most practical cases ```RealFft``` **should be preferred**, since it performs faster. As of ver.0.9.2 all feature extractors, convolvers and filters use ```RealFft``` objects under the hood for computations.
 
-The only parameter in ```Fft``` constructor is the size of FFT (that should be power of 2, as mentioned above). Both direct and inverse transforms are performed in-place on arrays of real and imaginary parts of samples. If the length of data differs from specified size of ```Fft``` object, exception will be thrown.
+The only parameter in ```Fft``` and ```RealFft``` constructors is the size of FFT (that should be power of 2, as mentioned above). Both direct and inverse transforms are performed on arrays of real and imaginary parts of samples.
 
 ```C#
 var fft = new Fft(1024);
 
 float[] real = signal.First(1024).Samples;
 float[] imag = new float [1024];
+
+
+// FFT with separate blocks for output data
+
+float[] realOut = new float[1024];
+float[] imagOut = new float[1024];
+
+fft.Direct(real, imag, realOut, imagOut);
+
 
 // in-place FFT
 fft.Direct(real, imag);
@@ -50,6 +63,7 @@ fft.Direct(real, imag);
 
 // in-place IFFT
 fft.Inverse(real, imag);
+
 ```
 
 ```RealFft```'s analogous methods have slightly different prototypes. The following illustration explains the difference:
@@ -61,7 +75,7 @@ RealFft direct  : real    -> complex
 RealFft inverse : complex -> real
 ```
 
-So the code given above would change to:
+If you need to do the FFT in-place, just specify the same array reference both for input and output. So the code given above would change to:
 
 ```C#
 
@@ -85,6 +99,8 @@ fft.Direct(outRe, outIm, output);
 
 All other functions in ```Fft``` and ```RealFft``` classes are completely identical.
 
+[There are also overloaded methods ```Direct / Inverse``` working with ```Span<float>```](#fft-with-span)
+
 In some cases it's OK to work directly with ```real``` and ```imag``` arrays (see the code of Phase Vocoder and its variations). But often what we need is to compute some real-valued post-processed results of complex FFT, like magnitude spectrum or power spectrum:
 
 ```C#
@@ -107,7 +123,7 @@ Also, methods ```MagnitudeSpectrum``` and ```PowerSpectrum``` will automatically
 
 The magnitude/power spectrum has length **(FFT size) / 2 + 1**, i.e. it includes 0th coefficient (DC component) and does not contain the symmetric part of the spectrum.
 
-Finally, methods ```MagnitudeSpectrum``` and ```PowerSpectrum``` have overloaded versions for ```float[]``` arrays designed for efficient sequential spectral analysis of a signal (discussed below).
+Finally, methods ```MagnitudeSpectrum``` and ```PowerSpectrum``` have overloaded versions for ```float[]``` arrays designed for efficient sequential spectral analysis of a signal ([discussed below](#efficient-spectral-processing)). In these versions the size of output array must be not less than FFT size (otherwise .NET index-out-of range exception will be thrown during processing).
 
 ```Fft.Shift``` is quite conventional routine in DSP. It shifts the zero-frequency component of spectrum to the center of the spectrum. It can work with any even-sized array:
 
@@ -127,7 +143,7 @@ var timefreq = stft.Direct(signal);
 var reconstructed = stft.Inverse(timefreq);
 ```
 
-The first parameter in the constructor is the window size (_actually, it may be less than FFT size and doesn't have to be a power of 2, however in ver.0.9.2 only windowSize = fftSize is allowed because of a little bug which was fixed in ver.0.9.3; anyway, it's not crucial since usually there's no need to make windowSize not equal to fftSize in STFT_). The second parameter is the hop size that can be any arbitrary positive value. The third parameter is the type of a window function. By default Hann window is used due to its "good" mathematical properties, so don't change it unless you do some exotic processing. The fourth parameter is the size of FFT that is calculated by default as the nearest power of 2 to window size.
+The first parameter in the constructor is the window size. The second parameter is the hop size that can be any arbitrary positive value. The third parameter is the type of a window function. By default Hann window is used due to its "good" mathematical properties, so don't change it unless you do some exotic processing. The fourth parameter is the size of FFT. If you don't specify this parameter _**or**_ if you specify the value less than the window size, then FFT size will be calculated as the nearest power of 2 to window size.
 
 The result of direct STFT has type ```List<(float[], float[])>```, i.e. collection of spectra. Each spectrum is represented with two arrays containing real and imaginary parts of spectral components. This collection contains all necessary data for inverse STFT. Often this information is redundant, and we need to evaluate only the so called *spectrogram* of a signal which is essentially a sequence of power spectra. In this case we'd use the ```Spectrogram``` method that returns simply the ```List<float[]>```:
 
@@ -190,29 +206,29 @@ Window samples can be generated one of two ways:
 var blackmanWindow = Window.Blackman(512);
 
 // 2)
-var hannWindow = Window.OfType(WindowTypes.Hann, 512);
+var hannWindow = Window.OfType(WindowType.Hann, 512);
 ```
 
-```WindowTypes``` is enum for window functions. Many algorithms in NWaves can accept parameters of this type.
+```WindowType``` is enum for window functions. Many algorithms in NWaves can accept parameters of this type.
 
 All windows require ```length``` parameter, and some of them have additional parameters:
 
 ```C#
 var kaiserWindow1 = Window.Kaiser(512);           // by default, alpha = 12
 var kaiserWindow2 = Window.Kaiser(512, alpha: 9);
-var kaiserWindow3 = Window.OfType(WindowTypes.Kaiser, 512, 15);
+var kaiserWindow3 = Window.OfType(WindowType.Kaiser, 512, 15);
 
 var kbdWindow1 = Window.Kbd(512);                 // by default, alpha = 4
 var kbdWindow2 = Window.Kbd(512, alpha: 9);
-var kbdWindow3 = Window.OfType(WindowTypes.Kbd, 512, 15);
+var kbdWindow3 = Window.OfType(WindowType.Kbd, 512, 15);
 
 var sineWindow1 = Window.PowerOfSine(512);        // by default, alpha = 1.5
 var sineWindow2 = Window.PowerOfSine(512, alpha: 0.5);
-var sineWindow3 = Window.OfType(WindowTypes.PowerOfSine, 512, 2);
+var sineWindow3 = Window.OfType(WindowType.PowerOfSine, 512, 2);
 
 var lifterWindow1 = Window.Liftering(512);        // by default, l = 22
 var lifterWindow2 = Window.Liftering(512, l: 16);
-var lifterWindow3 = Window.OfType(WindowTypes.Liftering, 512, 28);
+var lifterWindow3 = Window.OfType(WindowType.Liftering, 512, 28);
 ```
 
 There are several extension methods for applying windows:
@@ -226,8 +242,8 @@ var window = Window.Blackman(128);
 signal.ApplyWindow(window);    // 1) window samples are pre-computed
 samples.ApplyWindow(samples);  // 2) window samples are pre-computed
 
-signal.ApplyWindow(WindowTypes.Blackman);   // 3) window samples will be created each time
-samples.ApplyWindow(WindowTypes.Blackman);  // 4) window samples will be created each time
+signal.ApplyWindow(WindowType.Blackman);   // 3) window samples will be created each time
+samples.ApplyWindow(WindowType.Blackman);  // 4) window samples will be created each time
 
 ```
 
@@ -520,13 +536,14 @@ for (var pos = 0; pos + fftSize < signal.Length; pos += hopSize)
 
 #### 64-bit FFT
 
-In filter design and analysis we're dealing with *doubles* (64 bit). Therefore, 64-bit version of complex FFT was added to library. It can be used just like its 32-bit counterpart, however, only ```Direct()``` and ```Inverse``` methods are available:
+In filter design and analysis we're dealing with *doubles* (64 bit). Therefore, 64-bit version of complex and real FFT was added to library. It can be used just like its 32-bit counterpart, however, only ```Direct()``` and ```Inverse``` methods are available:
 
 ```C#
 // for extension method ToDoubles() 
 using NWaves.Utils;
 
 var fft = new Fft64(512);
+var rfft = new RealFft64(512);
 
 double[] real = signal.First(512).Samples.ToDoubles();
 double[] imag = new double [512];
@@ -538,4 +555,33 @@ fft.Direct(real, imag);
 
 // in-place IFFT
 fft.Inverse(real, imag);
+
+// ...
 ```
+
+#### FFT with Span
+
+In .NET 5 version of NWaves you'll find one more implementation of FFT direct/inverse methods working with samples in the form of ```Span<float>```:
+
+```C#
+
+var fftSize = 1024;
+var fft = new RealFft(fftSize);
+
+Span<float> re = stackalloc float[fftSize];
+Span<float> im = stackalloc float[fftSize];
+// ...or any other way of creating a Span<float>
+
+var startPos = 1000;
+var input = samples.AsSpan(startPos, fftSize);
+// ...or any other way of creating a Span<float>
+
+fft.Direct(input, re, im);
+
+```
+
+Yet, there are reasons why the span approach is not leveraged in NWaves codebase. The most important are:
+
+- most of the time the data is loaded and stored in managed memory
+- data frames usually overlap, so there's a need to make a copy of data anyway
+- ```Span```-version is slightly slower than ```float[]```-version, according to benchmarks
