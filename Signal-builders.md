@@ -4,8 +4,8 @@
 
 All signal builders inherit from abstract class ```SignalBuilder``` providing two main methods for signal generation:
 
-- builder.NextSample()
-- builder.Build()
+- ```builder.NextSample()```
+- ```builder.Build()```
 
 The former method generates new sample at each call, so the signal builder acts as a real-time generator of samples. The latter method builds the entire signal of some length. In both cases sampling rate must be specified (otherwise it'll be set to 1 by default). Other parameters depend on a particular builder (waveform).
 
@@ -44,9 +44,9 @@ DiscreteSignal noisy =
 
 The following methods were designed only for offline generation and will have no effect in real-time processing:
 
-- builder.DelayedBy()
-- builder.RepeatedTimes()
-- builder.SuperimposedWith()
+- ```builder.DelayedBy()```
+- ```builder.RepeatedTimes()```
+- ```builder.SuperimposedWith()```
 
 Builder methods can be called in any order.
 
@@ -119,7 +119,7 @@ Note. ```WaveTableBuilder``` doesn't have parameters, and the array of samples (
 
 Note. ```AdsrBuilder``` generates exponential ADSR envelope. Optional parameters represent the exponential slope at each corresponding stage. Defaults are 0.2 (and they're OK). There is also parameter ```attackAmp``` (or ```amp```) that represents the gain of attack part of ADSR curve (by default, it's 1.5).
 
-Note. ```PadSynthBuilder``` also provides method ```SetAmplitudes(float[] amplitudes)``` for specifying [amplitude harmonics](https://github.com/ar1st0crat/vue-pad-synth). 
+Note. ```PadSynthBuilder``` also provides method ```SetAmplitudes(float[] amplitudes)``` for specifying [harmonics amplitudes](https://github.com/ar1st0crat/vue-pad-synth). 
 
 
 ### FadeInOutBuilder
