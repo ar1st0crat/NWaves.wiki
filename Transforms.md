@@ -4,7 +4,7 @@ Currently, the following basic digital transforms are implemented:
 - [Real Fast Fourier Transform (RealFFT)](#fft-transformers)
 - [Short-Time Fourier Transform (STFT)](#short-time-fourier-transform)
 - [Fast Wavelet Transform (FWT)](#fast-wavelet-transform)
-- [Discrete Cosine Transform (type I-IV)](#dct-transformers)
+- [Discrete Cosine Transform (type I-IV), Modified DCT](#dct-transformers)
 - [Cepstral Transform](#cepstral-transformer)
 - [Hartley Transform](#hartley-transformer)
 - [Mellin Transform](#mellin-transformer)
@@ -16,17 +16,15 @@ Also read this:
 - [Window functions](#window-functions)
 - [64-bit FFT](#64-bit-fft)
 
-Note, the implementation of algorithms is far from optimized. Nevertheless, even on humble modern hardware the overall speed of transforms allows performing a lot of useful things without significant or noticeable delays. And who says that it's the last version of NWaves? 😃 There's always a place for optimizations, and corresponding PRs are very welcome.
+For each transform there's a corresponding transformer object. Each transformer object has ```Direct()``` and ```Inverse()``` methods.
 
-The FFT code is conventional decimation radix-2 FFT algorithm (O(Nlog(N))). Hence, direct/inverse FFT requires the length of input data to be a power of 2, otherwise exception will be thrown.
+The most fundamental transform in NWaves (as in DSP, in general) is the FFT. All transformers (except FWT and DCT I-IV) are based on FFT, so their performance is conditioned by the performance of FFT.
+
+The FFT code is conventional decimation radix-2 FFT algorithm (O(Nlog(N))). Hence, the ```size``` parameter in FFT transformers must be a power of 2, otherwise exception will be thrown. The size of input and output arrays must be equal to the size of FFT (or exceed it - in this case rest of the samples will be simply ignored). For the sake of performance, NWaves does not do any checks/pre-conditions for the incorrect case when FFT size exceeds array size, and leave it to user (at this relatively low level of processing, similar to good old C++). In this case the .NET index-out-of-range exception will be thrown during processing.
 
 The FWT is coded according to classic Mallat decomposition / reconstruction algorithm.
 
-Implementation of DCT I-IV transformers is straightforward (O(N^2)), since so far it's used only in MFCC-like algorithms where small array sizes are involved.
-
-Other transforms are based on FFT, so their performance is conditioned by the performance of FFT.
-
-For each transform there's a corresponding transformer object. Each transformer object has ```Direct()``` and ```Inverse()``` methods.
+Implementation of DCT I-IV and MDCT transformers is straightforward (O(N^2)), since so far it's used only in MFCC-like algorithms where small array sizes are involved. For large sizes (starting from 128, for example) there are more efficient FFT-based versions ```FastDct2, FastDct3, FastDct4, FastMdct```.
 
 #### FFT transformers
 
@@ -35,7 +33,7 @@ There are two classes providing FFT functionality:
 - ```Fft``` - FFT for complex input
 - ```RealFft``` - FFT for real input
 
-They give same results for real inputs. Most likely, you'll be working with real inputs, so in most practical cases ```RealFft``` **should be preferred**, since it performs significantly faster (about 25-35% gain). As of ver.0.9.2 all feature extractors, convolvers and filters use ```RealFft``` objects under the hood for computations.
+They give same results for real inputs. Most likely, you'll be working with real inputs, so in most practical cases ```RealFft``` **should be preferred**, since it performs faster. As of ver.0.9.2 all feature extractors, convolvers and filters use ```RealFft``` objects under the hood for computations.
 
 The only parameter in ```Fft``` constructor is the size of FFT (that should be power of 2, as mentioned above). Both direct and inverse transforms are performed in-place on arrays of real and imaginary parts of samples. If the length of data differs from specified size of ```Fft``` object, exception will be thrown.
 
