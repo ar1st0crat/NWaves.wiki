@@ -9,15 +9,39 @@ Audio effects are special filters used extensively in speech and music processin
 - [Chorus](#chorus-effect)
 - [Delay](#delay-effect)
 - [Echo](#echo-effect)
-- [Overdrive](#overdrive-effect)
 - [Distortion](#distortion-effect)
 - [Tube distortion](#tube-distortion-effect)
+- [Bitcrusher](#bitcrusher-effect)
 - [Pitch shift](#pitch-shift-effect)
 - [Robotize](#robotize)
 - [Whisperize](#whisperize)
 - [Morph sounds](#morpheffect)
 
-Each effect inherits from abstract class ```AudioEffect```. This class implements ```IFilter``` and ```IOnlineFilter``` interfaces (leaving methods ```Process()``` and ```Reset()``` abstract) and adds two properties from interface ```IMixable```: ```Wet``` and ```Dry```. These are conventional mixing parameters. Usually their sum is equal to 1.0f, however, in NWaves there's no such strict contract. By default ```Wet = 1```, ```Dry = 0```.
+Each effect inherits from abstract class ```AudioEffect```. This class implements ```IFilter``` and ```IOnlineFilter``` interfaces (leaving methods ```Process()``` and ```Reset()``` abstract) and inherits from class ```WetDryMixer``` with properties ```Wet``` and ```Dry```. These are conventional mixing parameters. By default ```Wet = 1```, ```Dry = 0```. Although _any values_ can be set manually to these properties, usually some mixing rule should be applied. Method ```WetDryMix()``` computes wet and dry values based on ```mix``` parameter:
+
+```C#
+
+var effect = new <Some>Effect(...);
+
+effect.WetDryMix(0.7, MixingRule.Linear);    // Wet = 0.7, Dry = 0.3
+effect.WetDryMix(0.7, MixingRule.Balanced);  // Wet = 0.7, Dry = 0.3
+effect.WetDryMix(0.7, MixingRule.Sin3Db);    // Wet = 0.7, Dry = 0.3
+
+```
+
+Enum ```MixingRule``` defines the constants for various well-known mixing rules (linear, balanced, sin 3dB, 4.5dB and 6dB, squareRoot 3dB and 4.5dB).
+
+Method ```WetDryDb()``` computes wet and dry values based on wet and dry values in decibels:
+
+```C#
+
+var effect = new <Some>Effect(...);
+
+effect.WetDryMix(0/*dB*/, -6/*dB*/);   // Wet = 0.7, Dry = 0.3
+
+// mixing rule is linear
+
+```
 
 The general audioeffect workflow is similar to any other filtering:
 
@@ -32,7 +56,9 @@ AudioEffect effect = new <Some>Effect(signal.SamplingRate, <effect parameters>)
 //while (new sample is available)
 {
     var outputSample = effect.Process(sample);
-    //...
+    // ...
+    // also effect parameters can be changed online, e.g. for FlangerEffect:
+    //   effect.Depth += 0.1f
 }
 
 effect.Reset();
@@ -198,41 +224,48 @@ delay.Decay = 0.6;     // change decay coefficient from 0.4 to 0.6
 
 ### Echo effect
 
-Echo effects, in general, may be implemented different ways, but in NWaves it's just a feedback (IIR) comb filter. Construction and usage is similar to ```DelayEffect```.
+Echo effects, in general, may be implemented different ways, but in NWaves it's just a feedback (IIR) comb filter (using ```FractionalDelayLine``` under the hood, though). Construction and usage is similar to ```DelayEffect```.
 
-### Overdrive effect
-
-> [Udo Zoelzer] DAFX book, p.118.
-
-```C#
-var overdrive = new OverdriveEffect(12, 0.8);
-
-overdrive.InputGain = 8;    // change input gain from 12 to 8
-overdrive.OutputGain = 0.6; // change output gain from 0.8 to 0.6
-```
 
 ### Distortion effect
 
 > [Udo Zoelzer] DAFX book, p.124-125.
 
-```C#
-var dist = new DistortionEffect(15);
+Soft-clipping 
 
-dist.InputGain = 20;  // change input gain from 15 to 20
+> [Udo Zoelzer] DAFX book, p.118.
+
+
+```C#
+var dist = new DistortionEffect(15, -10);
+
+dist.InputGain = 20;   // change input gain from 15 to 20 dB
+dist.OutputGain = -12; // change output gain from -10 to -12 dB
 ```
 
 ### Tube distortion effect
 
+Asymmetrical tube distortion described in
+
 > [Udo Zoelzer] DAFX book, p.123-24.
 
 ```C#
-var dist = new TubeDistortionEffect(15, 0.2, q: -0.5, dist: 5);
+var dist = new TubeDistortionEffect(20, -10, q: -0.5, dist: 5);
 
-dist.InputGain = 20;   // change input gain from 15 to 20
-dist.OutputGain = 0.5; // change output gain from 0.2 to 0.5
+dist.InputGain = 25;   // change input gain from 20 to 25 dB
+dist.OutputGain = -12; // change output gain from -10 to -12 dB
 ```
 
-Note. Overdrive, distortion and tube distortion are non-linear effects. They are implemented using very simple formulae and algorithms, so the resulting sound, most likely, will not be very good. But as a starting point these effects are OK.
+### Bitcrusher effect
+
+Audio effect that produces distortion by reducing the bit resolution (bit depth) of audio samples.
+
+```C#
+var bitcrusher = new BitCrusherEffect(4);
+
+bitcrusher.BitDepth = 3;    // change bit depth from 4 to 3
+```
+
 
 ### Pitch shift effect
 
@@ -241,10 +274,10 @@ There are two classes for pitch shifting:
 - ```PitchShiftEffect```
 - ```PitchShiftVocoderEffect```
 
-```PitchShiftEffect``` provides only offline method based on 2-stage algorithm: 1) time stretch; 2) linear interpolation. In order to construct an object of class ```PitchShiftEffect```, one needs to specify the pitch shift ratio and parameters of time stretching algorithm: FFT size, hop size and TSM algorithm. In general, the quality of pitch shifted signal is satisfactory, however, in some cases you may want to apply anti-aliasing LP filter to the resulting signal.
+```PitchShiftEffect``` produces better results in general, but it provides only offline method based on 2-stage algorithm: 1) time stretch; 2) linear interpolation. In order to construct an object of class ```PitchShiftEffect```, one needs to specify the pitch shift ratio and parameters of time stretching algorithm: FFT size, hop size and TSM algorithm. In general, the quality of pitch shifted signal is satisfactory, however, in some cases you may want to apply anti-aliasing LP filter to the resulting signal.
 
 ```C#
-var pitchShift = new PitchShiftEffect(1.12, 1024, 200);
+var pitchShift = new PitchShiftEffect(1.12, 2048, 200);
 var shifted = pitchShift.ApplyTo(signal);
 ```
 
