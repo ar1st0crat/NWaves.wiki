@@ -1,7 +1,7 @@
 Welcome to the NWaves wiki!
 
 ___ 
-[Known bugs and Changelog](https://github.com/ar1st0crat/NWaves/wiki/Known-bugs-and-changelog) (must read)
+[Known bugs and Changelog](https://github.com/ar1st0crat/NWaves/wiki/Known-bugs-and-changelog)
 ___
 [NWaves for MATLAB/sciPy users](https://github.com/ar1st0crat/NWaves/wiki/NWaves-for-MATLAB-and-sciPy-users)
 
@@ -18,6 +18,7 @@ Contents:
 - [Filter banks](https://github.com/ar1st0crat/NWaves/wiki/Filter-banks)
 - [Operations](https://github.com/ar1st0crat/NWaves/wiki/Operations)
 - [Audio effects](https://github.com/ar1st0crat/NWaves/wiki/Audioeffects)
+- [Stereo effects](https://github.com/ar1st0crat/NWaves/wiki/Stereo-effects)
 - [Feature extractors](https://github.com/ar1st0crat/NWaves/wiki/Feature-extractors)
 - [Utils](https://github.com/ar1st0crat/NWaves/wiki/utils)
 
