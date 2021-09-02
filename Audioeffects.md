@@ -17,6 +17,9 @@ Audio effects are special filters used extensively in speech and music processin
 - [Whisperize](#whisperize)
 - [Morph sounds](#morpheffect)
 
+
+### WetDryMixer
+
 Each effect inherits from abstract class ```AudioEffect```. This class implements ```IFilter``` and ```IOnlineFilter``` interfaces (leaving methods ```Process()``` and ```Reset()``` abstract) and inherits from class ```WetDryMixer``` with properties ```Wet``` and ```Dry```. These are conventional mixing parameters. By default ```Wet = 1```, ```Dry = 0```. Although _any values_ can be set manually to these properties, usually some mixing rule should be applied. Method ```WetDryMix()``` computes wet and dry values based on ```mix``` parameter:
 
 ```C#
