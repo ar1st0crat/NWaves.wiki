@@ -22,10 +22,14 @@ Each effect inherits from abstract class ```AudioEffect```. This class implement
 ```C#
 
 var effect = new <Some>Effect(...);
+// or
+// var effect = new WetDryMixer();
 
-effect.WetDryMix(0.7, MixingRule.Linear);    // Wet = 0.7, Dry = 0.3
-effect.WetDryMix(0.7, MixingRule.Balanced);  // Wet = 0.7, Dry = 0.3
-effect.WetDryMix(0.7, MixingRule.Sin3Db);    // Wet = 0.7, Dry = 0.3
+effect.WetDryMix(0.7f, MixingRule.Linear);    // Wet = 0.7, Dry = 0.3
+effect.WetDryMix(0.7f, MixingRule.Balanced);  // Wet = 1.0, Dry = 0.6
+effect.WetDryMix(0.7f, MixingRule.Sin3Db);    // Wet = 0.8910065, Dry = 0.45399052
+
+// ...
 
 ```
 
@@ -36,8 +40,10 @@ Method ```WetDryDb()``` computes wet and dry values based on wet and dry values 
 ```C#
 
 var effect = new <Some>Effect(...);
+// or
+// var effect = new WetDryMixer();
 
-effect.WetDryMix(0/*dB*/, -6/*dB*/);   // Wet = 0.7, Dry = 0.3
+effect.WetDryMix(0/*dB*/, -6/*dB*/);   // Wet = 0.6661394, Dry = 0.33386058
 
 // mixing rule is linear
 
@@ -81,12 +87,12 @@ Technically, wahwah effect is ```LFO + bandpass filter```. There are two ways to
 1) Specify all parameters in constructor:
 
 ```C#
-var wahwah = new WahwahEffect(signal.SamplingRate, 1, 50, 1800, 0.7);
+var wahwah = new WahwahEffect(signal.SamplingRate, 1, 50, 1800, 0.7f);
 
-wahwah.LfoFrequency = 1.5;  // change LFO frequency from 1 to 1.5 Hz
-wahwah.MinFrequency = 200;  // change min frequency from 50 to 200 Hz
-wahwah.MaxFrequency = 1500; // change max frequency from 1800 to 1500 Hz
-wahwah.Q = 0.4;             // change Q from 0.7 to 0.4
+wahwah.LfoFrequency = 1.5f;  // change LFO frequency from 1 to 1.5 Hz
+wahwah.MinFrequency = 200;   // change min frequency from 50 to 200 Hz
+wahwah.MaxFrequency = 1500;  // change max frequency from 1800 to 1500 Hz
+wahwah.Q = 0.4f;             // change Q from 0.7 to 0.4
 ```
 
 Note. LFO will be triangular by default.
@@ -97,21 +103,21 @@ Note. LFO will be triangular by default.
 var fs = signal.SamplingRate;
 
 var sawtooth = new SawtoothBuilder()
-                       .SetParameter("freq", 1.2)
+                       .SetParameter("freq", 1.2f)
                        .SampledAt(fs);
 
-var wahwah = new WahwahEffect(fs, sawtooth, q: 0.6);
+var wahwah = new WahwahEffect(fs, sawtooth, q: 0.6f);
 
 // ...
 // change LFO anytime
 
 var squareWave = new SquareWaveBuilder()
-                         .SetParameter("freq", 1.5)
+                         .SetParameter("freq", 1.5f)
                          .SampledAt(fs);
 wahwah.Lfo = squareWave;
 
 // ...or only LFO frequency
-wahwah.LfoFrequency = 0.5;
+wahwah.LfoFrequency = 0.5f;
 ```
 
 ### AutoWah effect
@@ -119,11 +125,11 @@ wahwah.LfoFrequency = 0.5;
 AutoWah effect is ```envelope follower + bandpass filter```:
 
 ```C#
-var autowah = new AutowahEffect(signal.SamplingRate, 100, 4000, 0.7, 0.01f, 0.05f);
+var autowah = new AutowahEffect(signal.SamplingRate, 100, 4000, 0.7f, 0.01f, 0.05f);
 
 autowah.MinFrequency = 200;  // change min frequency from 100 to 200 Hz
 autowah.MaxFrequency = 3500; // change max frequency from 4000 to 3500 Hz
-autowah.Q = 0.4;             // change Q from 0.7 to 0.4
+autowah.Q = 0.4f;            // change Q from 0.7 to 0.4
 
 // envelope follower settings
 
@@ -167,9 +173,9 @@ Note. LFO will be ```CosineBuilder``` by default.
 Technically, vibrato effect is ```LFO + modulated delay filter + interpolation of fractional delay```. Like in previous cases, we can tweak all parameters of ```VibratoEffect``` object at anytime:
 
 ```C#
-var vibrato = new VibratoEffect(signal.SamplingRate, 1/*Hz*/, 0.003f/*sec*/);
+var vibrato = new VibratoEffect(signal.SamplingRate, 1/*Hz*/, 0.003f/*sec*/, InterpolationMode.Linear, 0.01f/*sec*/);
 
-vibrato.Width = 0.001f;       // change width (max delay) from 3ms to 1ms
+vibrato.Width = 0.005f;       // change width (max delay) from 3ms to 5ms
 vibrato.LfoFrequency = 1.5f;  // change LFO frequency from 1 to 1.5 Hz
 
 vibrato.Lfo = new SawtoothBuilder().SampledAt(signal.SamplingRate);
@@ -177,6 +183,8 @@ vibrato.Lfo = new SawtoothBuilder().SampledAt(signal.SamplingRate);
 ```
 
 Note. LFO will be ```SineBuilder``` by default. There's also an overloaded constructor that allows setting any other ```SignalBuilder``` object as LFO.
+
+_Note about last two parameters in the constructor_. The effect uses ```FractionalDelayLine``` under the hood. Hence: 1) you can specify different interpolation algorithms for getting each sample from a delay line (linear, cubic, nearest); 2) you can also specify how much space should be reserved in the delay line by setting ```reserveWidth``` parameter (in seconds). This is useful if the ```Width``` parameter is going to be changed within some range _during processing_. The new memory will be allocated only if the width will exceed ```reserveWidth```. By default, ```reserveWidth = width``` so everytime the width will increase, new delay line will be created (same data, but new size).
 
 ### Flanger effect
 
@@ -195,6 +203,8 @@ var flanger = new FlangerEffect(fs, lfoFrequency, width, depth, feedback, true);
 [Read more about flanger parameters](https://ccrma.stanford.edu/~jos/pasp/Summary_Flanging.html).
 
 Note. LFO will be ```SineBuilder``` by default. There's also an overloaded constructor that allows setting any other ```SignalBuilder``` object as LFO.
+
+_Note about last two parameters in the constructor_. The effect uses ```FractionalDelayLine``` under the hood. Hence: 1) you can specify different interpolation algorithms for getting each sample from a delay line (linear, cubic, nearest); 2) you can also specify how much space should be reserved in the delay line by setting ```reserveWidth``` parameter (in seconds). This is useful if the ```Width``` parameter is going to be changed within some range _during processing_. The new memory will be allocated only if the width will exceed ```reserveWidth```. By default, ```reserveWidth = width``` so everytime the width will increase, new delay line will be created (same data, but new size).
 
 ### Chorus effect
 
@@ -216,32 +226,42 @@ Note. LFOs will be ```SineBuilders``` by default. There's also an overloaded con
 Technically, it's just a feedforward (FIR) comb filter.
 
 ```C#
-var delay = new DelayEffect(signal.SamplingRate, 0.024/*sec*/, 0.4);
+var delay = new DelayEffect(signal.SamplingRate, 0.024f/*sec*/, 0.4f);
 
-delay.Length = 0.018;  // change length of delay from 24ms to 18ms
-delay.Decay = 0.6;     // change decay coefficient from 0.4 to 0.6
+delay.Delay = 0.018f;   // change length of delay from 24ms to 18ms
+delay.Feedback = 0.6f;  // change feedback coefficient from 0.4 to 0.6
 ```
+
+_Note about last two parameters in the constructor_. The effect uses ```FractionalDelayLine``` under the hood. Hence: 1) you can specify different interpolation algorithms for getting each sample from a delay line (linear, cubic, nearest); 2) you can also specify how much space should be reserved in the delay line by setting ```reserveWidth``` parameter (in seconds). This is useful if the ```Width``` parameter is going to be changed within some range _during processing_. The new memory will be allocated only if the width will exceed ```reserveWidth```. By default, ```reserveWidth = width``` so everytime the width will increase, new delay line will be created (same data, but new size).
 
 ### Echo effect
 
-Echo effects, in general, may be implemented different ways, but in NWaves it's just a feedback (IIR) comb filter (using ```FractionalDelayLine``` under the hood, though). Construction and usage is similar to ```DelayEffect```.
+Echo effects, in general, may be implemented different ways, but in NWaves it's just a feedback (IIR) comb filter (using ```FractionalDelayLine``` under the hood, though). The class is ```EchoEffect``` and its construction and usage is similar to ```DelayEffect```.
 
 
 ### Distortion effect
 
-> [Udo Zoelzer] DAFX book, p.124-125.
-
-Soft-clipping 
-
-> [Udo Zoelzer] DAFX book, p.118.
-
-
 ```C#
-var dist = new DistortionEffect(15, -10);
+var dist = new DistortionEffect(DistortionMode.SoftClipping, 15, -10);
 
 dist.InputGain = 20;   // change input gain from 15 to 20 dB
 dist.OutputGain = -12; // change output gain from -10 to -12 dB
 ```
+
+Distortion types are defined in ```DistortionMode``` enum:
+
+- Hard-clipping: essentially it's ```clamp(-0.5, 0.5)```
+- Soft-clipping:
+
+  > [Udo Zoelzer] DAFX book, p.118.
+
+- Exponential:
+
+  > [Udo Zoelzer] DAFX book, p.124-125.
+
+- Full-wave rectifier
+- Half-wave rectifier
+
 
 ### Tube distortion effect
 
