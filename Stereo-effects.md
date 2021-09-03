@@ -118,7 +118,7 @@ itd.Pan = -0.6f;       // change pan from 0.6 to -0.6
 
 ```
 
-Constructor has three more parameters (interpolation mode, reserved delay size and head radius), however in most cases there's no need to change their default values.
+Constructor has three more parameters (interpolation mode, reserved delay size and head radius), but in most cases there's no need to change their default values.
 
 
 ### Binaural panning
@@ -131,9 +131,9 @@ The following picture illustrates the main ideas of binaural panning:
 
 The big sphere represents the "space" around the head of listener (big circle inside the sphere). The dots on the sphere represent the points in the 3D space for which the fully-defined HRIR/BRIR is available. Surely, it's impossible to have ready HRIRs for each point at contiguous surface of the sphere, so HRIR in particular point will be barycentric-interpolated from three nearest available surrounding points.
 
-_Azimuth and elevation_. 0 deg azimuth and 0 deg elevation coresponds to directly infront of the subject at ear level. Positive elevation coresponds to moving up and positive azimuth coresponds to moving right. The darker circle on the image above corresponds to the position ```Azimuth=0, Elevation=0```.
+_Azimuth and elevation_. 0 deg azimuth and 0 deg elevation corresponds to directly infront of the subject at ear level. Positive elevation corresponds to moving up and positive azimuth corresponds to moving right. The darker circle on the image above corresponds to the position ```Azimuth=0, Elevation=0```.
 
-NWaves does not provide any ready-to-use databases of HRIRs. There are other web-resources where you will find them. SOFA is widely used file format (and there are Python packages for extracting data from SOFA files). But often in the form of WAV-files, and they can be easily loaded by means of NWaves.
+NWaves does not provide any ready-to-use databases of HRIRs. There are other web-resources where you will find them. SOFA is widely used file format (and there are Python packages for extracting data from SOFA files). But often HRIRs are duplicated in the form of WAV-files, and they can be easily loaded by means of NWaves.
 
 In the code example below we load HRIRs from [CIPIC database](https://www.ece.ucdavis.edu/cipic/spatial-sound/hrtf-data/).
 
@@ -180,15 +180,15 @@ Additionally, a crossover filter can be applied. By default it's turned off. Thi
 
 ```C#
 
-binaural.UseCrossover(true);
-
 // set crossover frequency
 binaural.SetCrossoverParameters(150/*Hz*/, signal.SamplingRate);
 
 // or even set your own custom  filters (any objects implementing IOnlineFilter)
-binaural.SetCrossoverFilters(
-                lowpassFilterLeft, highpassFilterLeft,
-                lowpassfilterRight, highpassFilterRight);
+// binaural.SetCrossoverFilters(
+//                lowpassFilterLeft, highpassFilterLeft,
+//                lowpassfilterRight, highpassFilterRight);
+
+binaural.UseCrossover(true);
 
 // ...
 
