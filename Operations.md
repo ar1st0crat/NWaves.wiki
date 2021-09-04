@@ -271,6 +271,10 @@ Algorithmically, the limiter and compressor are identical and the expander and n
 
 var sr = signal.SamplingRate;
 var compressionThreshold = 0.6f;
+
+// Threshold is in range [-1, 1]. If you want to specify it in decibels (e.g. -10 dBFS):
+// var compressionThreshold = (float)Utils.Scale.FromDecibel(-10/*dBFS*/);
+
 var makeupGain = 1;/*dB*/            // optional output gain
 
 var attackTime = 0.01f;/*seconds*/   // optional parameter of underlying envelope follower
