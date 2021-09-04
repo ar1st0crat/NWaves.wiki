@@ -247,7 +247,96 @@ In principle, envelope detection could also be achieved with simple low-pass fil
 
 ### Dynamics processing
 
+Dynamics processors are another examples of systems based on envelope following. They are often classified as:
+
+- Compressor
+- Limiter
+- Expander
+- Noise gate
+
+All these types are defined in enum ```DynamicsMode```.
+
+Algorithmically, the limiter and compressor are identical and the expander and noise gate are identical. The difference is only in the compression/expansion ratios:
+
+
+| Type       | Ratio                      |
+| ---------- | -------------------------- |
+| Limiter    | bigger (5:1, 10:1, etc.)   |
+| Compressor | smaller (1.5:1, 2:1, etc.) |
+| Expander   | smaller (1.5:1, 2:1, etc.) |
+| Noise gate | bigger (5:1, 7:1, etc.)    |
+
+
+```C#
+
+var sr = signal.SamplingRate;
+var compressionThreshold = 0.6f;
+var makeupGain = 1;/*dB*/            // optional output gain
+
+var attackTime = 0.01f;/*seconds*/   // optional parameter of underlying envelope follower
+var releaseTime = 0.1f;/*seconds*/   // optional parameter of underlying envelope follower
+
+var limiter = new DynamicsProcessor(DynamicsMode.Limiter,
+                                    sr,
+                                    compressionThreshold,
+                                    10, // i.e. ratio 10:1
+                                    makeupGain,
+                                    attackTime,
+                                    releaseTime);
+
+var compressor = new DynamicsProcessor(DynamicsMode.Limiter, sr, compressionThreshold, 2);
+
+var expander = new DynamicsProcessor(DynamicsMode.Expander, sr, compressionThreshold, 2);
+
+var noiseGate = new DynamicsProcessor(DynamicsMode.NoiseGate, sr, compressionThreshold, 7);
+
+// all parameters of DynamicsProcessor can be changed anytime during processing
+
+// ...
+
+```
+
 ### Normalization
+
+Methods for peak and RMS normalization of signal are available. We'll take a look at RMS functions first:
+
+```C#
+
+var rmsNorm = Operation.NormalizeRms(signal, -6/*dBFS*/);
+// -6 dBFS means 6 dB decrease relative to 1.0 (full scale), i.e. approx. 0.5
+
+// There's also method for changing RMS:
+
+var rmsChanged = Operation.ChangeRms(signal, -6/*dB*/);
+// -6 dB means 6 dB decrease relative to current RMS of the signal
+
+// So, for example, if signal.Rms() = 0.12
+// then
+//   rmsNorm.Rms() = 0.5 (approx.)
+//   rmsChanged.Rms() = 0.06 (approx.)
+
+```
+
+Unfortunately, with peak normalization, _function naming_ is not consistent (it will be fixed in the next version of NWaves):
+
+```C#
+
+// despite the name, this function works similarly to ChangeRms(), not NormalizeRms():
+
+var peakNorm = Operation.NormalizePeak(signal, -6/*dB*/);    // should be named "ChangePeak()"
+
+
+// Achieving the correct NormalizePeak() behaviour is easy, though:
+
+var peakNorm2 = Operation.NormalizePeak(signal, -6/*dB*/);
+peakNorm2.Attenuate(signal.Samples.Max(x => Math.Abs(x)));
+
+// So, for example, if signal.Peak() = 0.12
+// then
+//   peakNorm.Peak() = 0.06 (approx.)
+//   peakNorm2.Peak() = 0.5 (approx.)
+
+```
 
 ### Periodogram evaluation
 
@@ -508,8 +597,5 @@ var deconvolved = c.Deconvolve(signal, kernel);
 // deconvolved: { 1, 3, 9 }
 
 // x^3 - 27 = (x - 3)(x^2 + 3x + 9)
-
-```
-
 
 ```
