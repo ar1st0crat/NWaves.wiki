@@ -1,4 +1,4 @@
-High-level operations are based, one way or another, on transforms and filters.
+High-level operations are based mostly, one way or another, on transforms and filters.
 
 Here's the list of available operations:
 
@@ -9,9 +9,13 @@ Here's the list of available operations:
 - [Time-stretching](#tsm-time-scale-modification)
 - [Rectification](#rectification)
 - [Envelope detection](#envelopefollower)
+- [Dynamics processing](#dynamics-processing)
+- [Peak / Rms Normalization](#normalization)
+- [Periodogram evaluation](#periodogram-evaluation)
 - [Spectral subtraction](#spectralsubtractor)
 - [Signal reconstruction from spectrogram](#griffin-lim-algorithm)
 - [Harmonic-percussive source separation](#harmonicpercussiveseparator)
+- [Wave shaping](#wave-shaping)
 - [Modulation](#modulator)
 - [Deconvolution](#deconvolution)
 
@@ -26,6 +30,11 @@ var xcorr = Operation.CrossCorrelate(signal1, signal2);
 // block convolution
 
 var filtered = Operation.BlockConvolve(signal, kernel, 4096, FilteringMethod.OverlapAdd);
+
+// periodogram evaluation
+
+var periodogram = Operation.Welch(signal, 2048, 1024);
+var pgram = Operation.LombScargle(x, y, freqs);
 
 // resampling
 
@@ -42,6 +51,12 @@ var cool = Operation.TimeStretch(signal, 16, TsmAlgorithm.PaulStretch);
 // envelope following
 
 var envelope = Operation.Envelope(signal);
+
+// peak / rms normalization
+
+var peakNorm = Operation.NormalizePeak(signal, -3/*dB*/);
+var rmsNorm = Operation.NormalizeRms(signal, -3/*dB*/);
+var rmsChanged = Operation.ChangeRms(signal, -6/*dB*/);
 
 // rectification
 
@@ -230,6 +245,46 @@ envelope.Reset();
 
 In principle, envelope detection could also be achieved with simple low-pass filtering, but ```EnvelopeFollower``` usually gives better results.
 
+### Dynamics processing
+
+### Normalization
+
+### Periodogram evaluation
+
+Basically, Welch's periodogram can be obtained simply as an averaged STFT:
+
+```C#
+
+var stft = new Stft(2048, 1024, WindowType.Hann);
+float[] periodogram = stft.AveragePeriodogram(signal.Samples);
+
+```
+
+However [sciPy version](https://docs.scipy.org/doc/scipy/reference/generated/scipy.signal.welch.html) applies additional scaling to averaged periodogram. Hence, there's also separate method in NWaves, compliant with sciPy's version (and its scaling modes 'spectrum' and 'density'):
+
+```C#
+
+var periodogram = Operation.Welch(signal, 2048, 1024, WindowType.Hann, samplingRate: 0);
+// sciPy equivalent: nperseg=2048, noverlap=1024, window="hann", scaling="spectrum"
+
+var periodogram = Operation.Welch(signal, 2048, 1024, WindowType.Hann, samplingRate: 16000);
+// sciPy equivalent: nperseg=2048, noverlap=1024, window="hann", scaling="density"
+
+```
+
+Lomb-Scargle periodogram evaluation is completely identical to [sciPy version](https://docs.scipy.org/doc/scipy/reference/generated/scipy.signal.lombscargle.html#scipy.signal.lombscargle).
+
+```C#
+
+float[] x = ... ;   // sample times
+float[] y = ... ;   // signal values at sample times
+
+float[] freqs = ...;  // angular frequencies for output periodogram.
+
+var periodogram = Operation.LombScargle(x, y, freqs, subtractMean: true, normalize: true);
+
+```
+
 ### TSM (time scale modification)
 
 Four well-known TSM algorithms are implemented. Each one is reflected in ```TsmAlgorithm``` enum:
@@ -392,6 +447,27 @@ Constructor parameters are:
 float BinaryMask(float h, float p)  =>  h > p ? 1 : 0;
 float WienerMask1(float h, float p) =>  h + p > 1e-10 ? h / (h + p) : 0;
 float WienerMask2(float h, float p) =>  h + p > 1e-10 ? h * h / (h * h + p * p) : 0;
+
+```
+
+### Wave shaping
+
+```WaveShaper``` is a filter that maps an input signal to the output signal by applying certain arbitrary mathematical function (shaping function) to the input signal.
+
+```C#
+
+var waveShaper = new WaveShaper(x => x > 0 ? 1 : -1);
+var shaped = waveShaper.ApplyTo(signal);
+
+
+float ShapingFunction(float x)
+{
+    // ...
+    return ...;
+}
+
+var waveShaper2 = new WaveShaper(ShapingFunction);
+var shaped2 = waveShaper2.ApplyTo(signal);
 
 ```
 
