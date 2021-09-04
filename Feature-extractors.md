@@ -8,18 +8,17 @@
 8) [Pitch](#pitch)
 9) [MPEG-7 feature extractor](#mpeg-7-feature-extractor)
 10) [Filterbank extractor](#filterbankextractor)
-11) [MFCC/PNCC](#mfccpncc)
-12) [LPC/LPCC](#lpclpcc)
-13) [PLP](#plpextractor)
-14) [Wavelet extractor](#waveletextractor)
-15) [AMS](#ams)
-16) [Creating your own feature extractor](#creating-your-own-feature-extractor)
+11) [Chroma](#chromaextractor)
+12) [MFCC/PNCC](#mfccpncc)
+13) [LPC/LPCC](#lpclpcc)
+14) [PLP](#plpextractor)
+15) [Wavelet extractor](#waveletextractor)
+16) [AMS](#ams)
+17) [Creating your own feature extractor](#creating-your-own-feature-extractor)
 
 ### Feature extractors
 
-All feature extractors are inherited from abstract class ```FeatureExtractor```. It's relatively complex, so first we'll consider only the most important part. The rest will be discussed in section [Creating your own feature extractor](#creating-your-own-feature-extractor).
-
-Each feature extractor has two methods for computations (including overloaded versions): 1) ```ComputeFrom()``` that takes ```float[]``` array or ```DiscreteSignal``` as input (and optionally starting and ending positions for analysis) and 2) ```ProcessFrame()``` that takes ```float[]``` array representing one frame as input and output ```float[]``` array for computed features in this frame. Extractors can and must be reused: create extractor object once and call ```ComputeFrom()``` or ```ProcessFrame()``` method every time there's a new portion of data and new features should be calculated.
+All feature extractors are inherited from abstract class ```FeatureExtractor``` and have two methods for computations (including overloaded versions): 1) ```ComputeFrom()``` that takes ```float[]``` array or ```DiscreteSignal``` as input (and optionally starting and ending positions for analysis) and 2) ```ProcessFrame()``` that takes ```float[]``` array representing one frame as input and output ```float[]``` array for computed features in this frame. Extractors can and must be reused: create extractor object once and call ```ComputeFrom()``` (in most cases) or ```ProcessFrame()``` method every time there's a new portion of data and new features should be calculated.
 
 Properties:
 
@@ -40,7 +39,7 @@ Main methods:
 - ```virtual List<float[]> ParallelComputeFrom(float[] samples)```
 - ```virtual void Reset()```
 
-Feature extractors must be configured before usage. Prior to ver.0.9.3 all the configuration parameters were simply passed to constructor. As of ver.0.9.3 nicer way for configuration is provided: ```FeatureExtractorOptions``` class and its subclasses. These classes simply contain public serializable properties for each parameter of extractor and virtual method ```Errors()``` for obtaining the list of error strings describing particular validation problem. Base feature extractor accepts options object as parameter during construction and throws exception if options are invalid, with all errors merged into exception message.
+Feature extractors must be configured before usage. ```FeatureExtractorOptions``` class and its subclasses are responsible for the configuration. These classes simply contain public serializable properties for each parameter of extractor and virtual method ```Errors()``` for obtaining the list of error strings describing particular validation problem. Base feature extractor accepts options object as parameter during construction and throws exception if options are invalid, with all errors merged into exception message.
 
 Example:
 
@@ -60,9 +59,10 @@ List<float[]> mfccVectors = mfccExtractor.ComputeFrom(signal);
 
 
 // process only one frame:
-var features = new float[13];
 
+var features = new float[13];
 mfccExtractor.ProcessFrame(block, features);
+
 
 // let's say we got some more samples from external source;
 // process them with same extractor
@@ -74,8 +74,8 @@ var newVectors = mfccExtractor.ComputeFrom(samples, 100, samples.Length);
 
 var count = mfccExtractor.FeatureCount;          // 13
 var names = mfccExtractor.FeatureDescriptions;   // { "mfcc0", "mfcc1", ..., "mfcc12" }
-var frameDuration = mfccExtractor.FrameDuration; // 0.025
-var hopDuration = mfccExtractor.HopDuration;     // 0.010
+var frameDuration = mfccExtractor.FrameDuration; // 0.025 (seconds)
+var hopDuration = mfccExtractor.HopDuration;     // 0.010 (seconds)
 var sr = mfccExtractor.SamplingRate;             // 16000 (Hz)
 var frameSize = mfccExtractor.FrameSize;         // 400 = 0.025 * 16000
 var hopSize = mfccExtractor.HopSize;             // 160 = 0.010 * 16000
@@ -84,11 +84,15 @@ var hopSize = mfccExtractor.HopSize;             // 160 = 0.010 * 16000
 All base properties are enumerated below:
 
 1) ```SamplingRate``` (must be specified explicitly, must be > 0)
-2) ```FrameDuration``` (0.025 by default, must be > 0)
-3) ```HopDuration``` (0.010 by default, must be > 0) 
-4) ```Window``` (WindowTypes.Rectangular by default (i.e. there's no windowing of frames))
-5) ```PreEmphasis``` (0 by default (i.e. no pre-emphasis filter is applied))
-6) ```FeatureCount``` (0 by default, since there may be different ways to derive number of features in different feature extractors).
+2) ```FrameDuration``` (0.025 seconds by default, must be > 0)
+3) ```HopDuration``` (0.010 seconds by default, must be > 0) 
+4) ```FrameSize``` (number of samples, auto-computed from frame duration, if not specified explicitly)
+5) ```HopSize``` (number of samples, auto-computed from hop duration, if not specified explicitly)
+6) ```Window``` (WindowTypes.Rectangular by default (i.e. there's no windowing of frames))
+7) ```PreEmphasis``` (0 by default (i.e. no pre-emphasis filter is applied))
+8) ```FeatureCount``` (0 by default, since there may be different ways to derive number of features in different feature extractors).
+
+**```FrameSize-FrameDuration``` and ```HopSize-HopDuration``` are fully interdependent parameters**. ```FrameSize``` and ```HopSize``` have priority over durations. If they are set explicitly then ```(Frame|Hop)Duration = (Frame|Hop)Size / SamplingRate```. Otherwise, ```FrameSize``` and ```HopSize``` will be derived from ```FrameDuration``` and ```HopDuration```.
 
 Current configuration can be saved to JSON file and then loaded from file to memory back. This is especially useful for MFCC/PNCC/PLP extractors that allow customizing lot of parameters. You may prepare several different configs for permanent usage. Different extractors accept different subclasses of ```FeatureExtractorOptions``` class, but one subtype of options can be cast to another subtype. In this case identical properties will be copied, other properties will simply be ignored.
 
@@ -114,7 +118,7 @@ using (var config = new FileStream("file.json", FileMode.Open))
 options = mfccOptions.Cast<MfccOptions, PlpOptions>();
 ```
 
-Feature extractors return collection of feature vectors. _Prior to ver.0.9.3 it was of type ```List<FeatureVector>```. Each feature vector contained time position (in seconds) and array of features (```double TimePosition``` and ```float[] Features```)_. As of ver.0.9.3 each feature vector is just an array of floats. Time positions (time markers) can be easily obtained if necessary like this:
+Feature extractors return collection of feature vectors. _Prior to ver.0.9.3 it was of type List<FeatureVector>. Each feature vector contained time position (in seconds) and array of features (double TimePosition and float[] Features)_. As of ver.0.9.3 each feature vector is just an array of floats. Time positions (time markers) can be easily obtained if necessary like this:
 
 ```C#
 var mfccs = mfccExtractor.ComputeFrom(data);
@@ -163,13 +167,14 @@ In case of *offline* processing everything is simple: just call ```ComputeFrom()
 var i = 1;
 foreach (var filename in filenames)
 {
-    DiscreteSignal signal;
+    WaveFile waveFile;
 
     using (var stream = new FileStream(filename, FileMode.Open))
     {
-         var waveFile = new WaveFile(stream);
-         signal = waveFile[Channels.Left];
+         waveFile = new WaveFile(stream);
     }
+
+    var signal = waveFile[Channels.Left];
 
     // if files are big, let's parallelize computations:
     var mfccVectors = mfccExtractor.ParallelComputeFrom(signal);
@@ -289,7 +294,7 @@ void GotNewAudioData(float[] data)
 
 #### Important note
 
-Extractors don't do pre-emphasis and windowing in ```ProcessFrame()``` method even if you've specified corresponding parameters in extractor's constructor! Pre-processing of each frame (if it's needed) in this case must be done manually:
+If you're going to use ```ProcessFrame()``` method, keep in mind that extractors don't do pre-emphasis and windowing in ```ProcessFrame()``` method even if you've specified corresponding parameters in extractor's constructor! Pre-processing of each frame (if it's needed) in this case must be done manually:
 
 ```C#
 void GotNewAudioData(float[] data)
@@ -305,6 +310,8 @@ var window = Window.OfType(WindowTypes.Hamming, frameSize);
 var preFilter = new PreEmphasisFilter(0.97);
 
 ```
+
+**_Just prefer ```OnlineFeatureExtractor``` for online processing. It handles all nuances nicely_**.
 
 Also, some extractors have state (PNCC/SPNCC and PLP with RASTA coeff > 0), so don't forget to reset them when you start processing new sequence of data. All other extractors are stateless so no need to worry about resetting them.
 
