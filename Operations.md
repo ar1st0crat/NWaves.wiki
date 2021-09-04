@@ -270,11 +270,7 @@ Algorithmically, the limiter and compressor are identical and the expander and n
 ```C#
 
 var sr = signal.SamplingRate;
-var compressionThreshold = 0.6f;
-
-// Threshold is in range [-1, 1]. If you want to specify it in decibels (e.g. -10 dBFS):
-// var compressionThreshold = (float)Utils.Scale.FromDecibel(-10/*dBFS*/);
-
+var compressionThreshold = -10;/*dBFS*/
 var makeupGain = 1;/*dB*/            // optional output gain
 
 var attackTime = 0.01f;/*seconds*/   // optional parameter of underlying envelope follower
@@ -283,7 +279,7 @@ var releaseTime = 0.1f;/*seconds*/   // optional parameter of underlying envelop
 var limiter = new DynamicsProcessor(DynamicsMode.Limiter,
                                     sr,
                                     compressionThreshold,
-                                    10, // i.e. ratio 10:1
+                                    9, // i.e. ratio 9:1
                                     makeupGain,
                                     attackTime,
                                     releaseTime);
