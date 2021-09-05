@@ -8,7 +8,7 @@
 8) [Pitch](#pitch)
 9) [MPEG-7 feature extractor](#mpeg-7-feature-extractor)
 10) [Filterbank extractor](#filterbankextractor)
-11) [Chroma](#chromaextractor)
+11) [Chroma feature extractor](#chroma-feature-extractor)
 12) [MFCC/PNCC](#mfccpncc)
 13) [LPC/LPCC](#lpclpcc)
 14) [PLP](#plpextractor)
@@ -191,7 +191,85 @@ foreach (var filename in filenames)
 
 In case of *online* processing different options arise depending on how exactly audiodata gets to your program. You can still use ```ComputeFrom()``` method. If portions of incoming data are relatively small or if it makes sense to process each frame separately then call ```ProcessFrame()``` method. Also, this method ignores the time position of a frame, since it returns only array of computed features.
 
-In both cases you should keep in mind that in general not all data will be processed by the extractor. Often it's not a problem - ending part can be simply skipped (lost). But if every sample should be accounted for then you'll have to save ending part to temporary array and then add it to the beginning of a new portion of data manually. Let's illustrate:
+However, the most recommended approach for online feature extraction is using the wrapper around ```FeatureExtractor``` called ```OnlineFeatureExtractor``` (_new in ver.0.9.5_):
+
+```C#
+
+var mfccExtractor = new OnlineFeatureExtractor(new MfccExtractor(options));
+
+
+// 1) accumulate all feature vectors during processing (we need to store them all)
+
+var mfccVectors = new List<float[]>();
+
+//while (there's data in buffers)
+{
+     // function responsible for getting new portion of online data
+     var block = /*GetDataFromBuffers()*/;
+
+     var newVectors = mfccExtractor.ComputeFrom(block);
+
+     // block can have various length, and online feature extractor 
+     // will handle all possible cases nicely
+
+     // including the case when the block is very small
+     // and not suficient to compute any new feature vector.
+
+     // in this case check for null:
+
+     if (newVectors != null)
+     {
+         mfccVectors.AddRange(newVectors);
+     }
+}
+
+
+
+// 2) don't accumulate feature vectors during processing 
+//    (we reuse the same memory for output feature vectors,
+//    do something with them and forget about them)
+
+var count = mfccExtractor.VectorCountFromSeconds(1/*sec*/);
+
+// prepare memory for output temporary vectors:
+
+var tempVectors = new List<float[]>(count);
+for (var i = 0; i < count; i++)
+{
+    tempVectors.Add(new float[options.FeatureCount]);
+}
+
+
+//while (there's data in buffers)
+{
+     // function responsible for getting new portion of online data
+     var block = /*GetDataFromBuffers()*/;
+
+     // fill tempVectors
+     int computedCount = mfccExtractor.ComputeFrom(block, tempVectors);
+
+     // block can have various length, and online feature extractor 
+     // will handle all possible cases nicely
+
+     // including the case when the block is very small
+     // and not suficient to compute any new feature vector.
+
+     if (computedCount > 0)
+     {
+         // do something with tempVectors[0] .. tempVectors[compuitedCount - 1]
+     }
+}
+
+```
+
+[Another usage example](https://github.com/ar1st0crat/NWaves.Samples/blob/main/NWaves.DemoXamarin/NWaves.DemoXamarin.Android/DependencyServices/AudioService.cs)
+
+The constructor of ```OnlineFeatureExtractor``` has two additional parameters:
+
+- ```ignoreLastSamples``` (false, by default)
+- ```maxDataSize``` (0, by default)
+
+In order to understand the first parameter, we should keep in mind that in general not all data will be processed by the extractor at each stage. Sometimes it's not a problem - ending part can be simply skipped (lost). In this scenario set ```ignoreLastSamples = true```. But if every sample should be accounted for then the online extractor will have to save ending part to temporary array and then add it to the beginning of a new portion of data manually. In this scenario (default) set ```ignoreLastSamples = false```. Let's illustrate:
 
 ```
 frameSize: 12
@@ -215,86 +293,20 @@ signal: xxxxssssssssssssssssssssssssssss (portion 2)
 
 ```
 
-Code for the case when non-processed samples are simply ignored:
+Parameter ```maxDataSize``` defines the size of an intermediate buffer that accumulates online portions of data. By default it's 0, i.e. the size will be auto-computed as the number of samples corresponding to one second of the signal (given the sampling rate specified in ```Options```). If the number of samples in some portion of online data exceeds this parameter value, an exception will be thrown during processing.
+
+Anytime you can change the size:
 
 ```C#
 
-// there'll be some analog of this function in particular technology:
-
-void GotNewAudioData(float[] data)
-{
-    mfccVectors.AddRange(mfccExtractor.ComputeFrom(data));
-}
-
-List<float[]> mfccVectors = new List<float[]>();
+onlineExtractor.EnsureSize(50000/*samples*/);
+onlineExtractor.EnsureSizeFromSeconds(1.5/*sec*/);
 
 ```
-
-Possible code for the case when non-processed samples are added to buffer:
-
-```C#
-
-void GotNewAudioData(float[] data)
-{
-    // copy data to temp buffer;
-    // don't touch first samples saved at previous iteration
-    data.FastCopyTo(tempBuf, data.Length, 0, skippedCount);
-
-    var currentLength = data.Length + skippedCount;
-
-    var newVectors = mfccExtractor.ComputeFrom(tempBuf, 0, currentLength);
-    mfccVectors.AddRange(newVectors);
-
-    // estimate number of non-processed samples:
-    skippedCount = currentLength - mfccExtractor.FrameSize
-                                 - (newVectors.Count - 1) * mfccExtractor.HopSize;
-
-    // and copy these last samples to temp buf:
-    if (skippedCount > 0)
-    {
-        data.FastCopyTo(tempBuf, skippedCount, data.Length - skippedCount);
-    }
-}
-
-List<float[]> mfccVectors = new List<float[]>();
-
-float[] tempBuf = new float[LargeEnoughSize]; // each portion of data should not exceed this size
-int skippedCount = 0;
-
-```
-
-If there's no need to accumulate list of feature vectors, you can allocate memory for output list of feature vectors and reuse it each time:
-
-```C#
-List<float[]> vectors = new List<float[]>(100);
-for (var i = 0; i < 100; i++)
-    vectors.Add(new float[featureCount]);
-
-void GotNewAudioData(float[] data)
-{
-    mfccExtractor.ComputeFrom(data, 0, data.Length, vectors);
-    // ...
-    // process vectors and forget about them
-}
-```
-
-Process frame:
-
-```C#
-
-float[] features;
-
-void GotNewAudioData(float[] data)
-{
-    mfccExtractor.ProcessFrame(data, features);
-    // ...
-}
-```
-
 
 #### Important note
 
-If you're going to use ```ProcessFrame()``` method, keep in mind that extractors don't do pre-emphasis and windowing in ```ProcessFrame()``` method even if you've specified corresponding parameters in extractor's constructor! Pre-processing of each frame (if it's needed) in this case must be done manually:
+If you're going to manually do online processing calling ```ProcessFrame()``` method (not recommended approach), keep in mind that extractors don't do pre-emphasis and windowing in ```ProcessFrame()``` method even if you've specified corresponding parameters in extractor's constructor! Pre-processing of each frame (if it's needed) in this case must be done manually:
 
 ```C#
 void GotNewAudioData(float[] data)
@@ -312,6 +324,8 @@ var preFilter = new PreEmphasisFilter(0.97);
 ```
 
 **_Just prefer ```OnlineFeatureExtractor``` for online processing. It handles all nuances nicely_**.
+
+Note. ```OnlineFeatureExtractor``` doesn't handle case when ```HopSize > FrameSize``` (since this is quite weird and unusual setting for online feature extraction).
 
 Also, some extractors have state (PNCC/SPNCC and PLP with RASTA coeff > 0), so don't forget to reset them when you start processing new sequence of data. All other extractors are stateless so no need to worry about resetting them.
 
@@ -949,6 +963,10 @@ var e = new MfccExtractor(opts);
 MFCC and PNCC extractors process signal using filter banks, post-process the resulting spectra and compress them using DCT. Sometimes, this last step is unnecessary and we're interested only in processed spectra. ```FilterbankExtractor``` was added to NWaves exactly for this purpose. It's just a ```MfccExtractor``` without DCT step. 
 
 For configuration use ```FilterbankOptions``` ( <- ```FeatureExtractorOptions```).
+
+### Chroma feature extractor
+
+
 
 ### LPC/LPCC
 
