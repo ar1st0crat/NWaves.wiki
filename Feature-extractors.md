@@ -118,7 +118,7 @@ using (var config = new FileStream("file.json", FileMode.Open))
 options = mfccOptions.Cast<MfccOptions, PlpOptions>();
 ```
 
-Feature extractors return collection of feature vectors. _Prior to ver.0.9.3 it was of type List<FeatureVector>. Each feature vector contained time position (in seconds) and array of features (double TimePosition and float[] Features)_. As of ver.0.9.3 each feature vector is just an array of floats. Time positions (time markers) can be easily obtained if necessary like this:
+Feature extractors return collection of feature vectors. _Prior to ver.0.9.3 it was of type ```List<FeatureVector>```. Each feature vector contained time position (in seconds) and array of features (```double TimePosition``` and ```float[] Features```)_. As of ver.0.9.3 each feature vector is just an array of floats. Time positions (time markers) can be easily obtained if necessary like this:
 
 ```C#
 var mfccs = mfccExtractor.ComputeFrom(data);
@@ -197,8 +197,11 @@ However, the most recommended approach for online feature extraction is using th
 
 var mfccExtractor = new OnlineFeatureExtractor(new MfccExtractor(options));
 
+//
+// In general, there are 2 ways we can use OnlineFeatureExtractor:
+//
 
-// 1) accumulate all feature vectors during processing (we need to store them all)
+// 1) accumulate all feature vectors during processing (if we need to store them all)
 
 var mfccVectors = new List<float[]>();
 
@@ -223,6 +226,7 @@ var mfccVectors = new List<float[]>();
      }
 }
 
+mfccExtractor.Reset();
 
 
 // 2) don't accumulate feature vectors during processing 
@@ -260,7 +264,16 @@ for (var i = 0; i < count; i++)
      }
 }
 
+mfccExtractor.Reset();
+
 ```
+
+As we can see in the code above, there are two methods with name ```ComputeFrom```:
+
+- ```List<float[]> ComputeFrom(float[] data)```
+- ```int ComputeFrom(float[] data, List<float[]> vectors)```
+
+The former version allocates memory for each new list of feature vectors (or returns ```null``` if there was not enough data to compute even one feature vector) at each new processing stage. The latter version fills pre-allocated list of feature vectors and returns the number of filled feature vectors at the current processing stage. This approach can be used _in online feature extraction_ much more frequently, since it's memory efficient and often there's no need to accumulate/save _all_ vectors (work with just the current ones).
 
 [Another usage example](https://github.com/ar1st0crat/NWaves.Samples/blob/main/NWaves.DemoXamarin/NWaves.DemoXamarin.Android/DependencyServices/AudioService.cs)
 
@@ -871,13 +884,13 @@ List of additional properties:
 - ```WindowTypes Window``` (by default, ```WindowTypes.Hamming```)
 - ```float LogFloor``` (```float.Epsilon``` by default)
 - ```bool IncludeEnergy``` (replace first coefficient with frame energy, false by default)
-- ```float LogEnergyFloor``` (by default ```float.Epsilon```, floor to avoid ```-∞``` in log-energy
+- ```float LogEnergyFloor``` (by default ```float.Epsilon```, floor to avoid ```-∞``` in log-energy)
 
 ```PnccOptions``` class used for PNCC and SPNCC extractors is similar and has one additional parameter:
 
 - ```int Power``` (by default 15)
 
-If power is set to 0 then the Log(x) operation will be applied to spectrum before doing DCT-II. Otherwise the operation Pow(x, 1/power) will be applied.
+If power is set to 0 then the ```Log(x)``` operation will be applied to spectrum before doing DCT-II. Otherwise the operation ```Pow(x, 1/power)``` will be applied.
 
 Since PNCC involves temporal causal filtering, the first M (i.e. 2 by default) vectors will be zero.
 
@@ -916,7 +929,7 @@ For constructing both of these objects you need to specify only the basic parame
 
 var mfccHtkOptions = new MfccHtkOptions(16000, 13, 0.025, 200, 6800);
 var mfccSlaneyOptions = new MfccSlaneyOptions(16000, 13, 0.025, 200, 6800);
-// parameters are: sampling rate, number of coeffs, frame duration, low/high frequency
+// parameters are: sampling rate, number of coeffs, frame duration, lower and upper frequency in Hz
 
 var mfccExtractor1 = new MfccExtractor(mfccHtkOptions);
 var mfccExtractor2 = new MfccExtractor(mfccSlaneyOptions);
@@ -952,10 +965,12 @@ var opts = new MfccOptions
 var e = new MfccExtractor(opts);
 ```
 
+More examples and illustrations: [here](https://github.com/ar1st0crat/NWaves/issues/48#issuecomment-864565436) and [here](https://github.com/ar1st0crat/NWaves/wiki/Notes-for-non~experts-in-DSP#i-want-to-get-mfcc-like-in-librosa)
+
 #### Additional notes
 
 - ```dctType: "2N"``` is applied by default in basically all standards of MFCC. Some authors mention type 3, and it might be the source of confusion because they mean *inverse* DCT-3N which is essentially the *direct* DCT-2N. So actually *direct DCT-2N* is used in MFCC algorithms.
-- ```includeEnergy: true``` means that the first MFCC coefficient will be replaced with ```Log(energy_of_the_frame)```. _Prior to ver.0.9.3 no flooring techniques were applied for log(energy), so if the processed block contained *only zeros* the first coefficient had -∞ value. More on this: https://github.com/ar1st0crat/NWaves/issues/10._
+- ```includeEnergy: true``` means that the first MFCC coefficient will be replaced with ```Log(energy_of_the_frame)``` (or ```Log(logEnergyFloor)``` if the energy is less than ```options.LogEnergyFloor```).
 
 
 ### FilterbankExtractor
@@ -966,6 +981,62 @@ For configuration use ```FilterbankOptions``` ( <- ```FeatureExtractorOptions```
 
 ### Chroma feature extractor
 
+```ChromaExtractor``` allows obtaining the [chromagram of signal](https://en.wikipedia.org/wiki/Chroma_feature).
+
+Usually there's no need to tweak any parameters of extractor, other than the parameters in base ```FeatureExtractorOptions```. However, for compliance with librosa ```chroma_stft()``` function, the analogous parameters were added:
+
+```C#
+
+var options = new ChromaOptions
+{
+     // basic parameters:
+
+     SamplingRate = 16000,
+     FrameSize = 2048,
+     HopSize = 512,
+     
+     // additional parameters (usually no need to change their default values):
+
+     FeatureCount = 12,
+     Tuning = 0,
+     CenterOctave = 5.0,
+     OctaveWidth = 2,
+     Norm = 2,
+     BaseC = true
+};
+
+var chromaExtractor = new ChromaExtractor(options);
+
+```
+
+_Note for librosa users_. Parameter ```Norm``` is related to ```norm``` in function ```chroma()``` (method for constructing chroma filterbank), **_not_** the ```norm``` in the ```chroma_stft()``` function. In librosa the latter hides the former. So in librosa set ```norm = None```.
+
+```python
+
+# this is equivalent to settings in C# code above:
+c = librosa.feature.chroma_stft(y, 16000, n_fft=2048, hop_length=512, center=False, tuning=0.0, norm=None)
+
+# n_chroma = 12 corresponds to FeatureCount in C# code
+
+```
+
+If you want to change ```norm``` for chroma filterbank construction in librosa, then call this function explicitly and write your own code instead of ```chroma_stft```. For example, if you want to change ```norm``` to ```None``` (in NWaves it's equivalent to ```options.Norm = 0```):
+
+```python
+
+S = np.abs(librosa.stft(
+        y=y,
+        n_fft=2048,
+        hop_length=512,
+        window='hann',
+        center=False))
+
+S = S**2 # power spectrogram
+
+chromafb = librosa.filters.chroma(sr, 2048, tuning=0.0, n_chroma=12, norm=None)  # <- here
+c = np.dot(chromafb, S)
+
+```
 
 
 ### LPC/LPCC
@@ -1194,3 +1265,8 @@ And [once again](#important-note):
 This is because in base ```FeatureExtractor``` class pre-emphasis and windowing is performed only during sequential processing of overlapping frames in ```ComputeFrom()```/```ParallelComputeFrom``` method (the reason for this is that the code looks cleaner and less convoluted). 
 
 So if you add pre-emphasis and windowing code in your ```ProcessFrame()``` implementation **and** you're going to call always only this method later then it's completely fine. However, if you'll try to call ```ComputeFrom()``` method, it will first apply base pre-processing and then call ```ProcessFrame()``` method with user-defined pre-processing again (thus, the samples will be pre-processed twice). IMO, this is not a big deal and there are several ways to write correct code here, but this nuance should be accounted for.
+
+**To sum up:**
+
+1) don't add pre-emphasis and windowing code in ```ProcessFrame()``` of your ```FeatureExtractor``` subclass
+2) prefer ```OnlineFeatureExtractor.ComputeFrom()``` over ```FeatureExtractor.ProcessFrame()```
