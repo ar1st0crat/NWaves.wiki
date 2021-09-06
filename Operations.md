@@ -270,7 +270,7 @@ Algorithmically, the limiter and compressor are identical and the expander and n
 ```C#
 
 var sr = signal.SamplingRate;
-var compressionThreshold = -10;/*dBFS*/
+var threshold = -10;/*dBFS*/
 var makeupGain = 1;/*dB*/            // optional output gain
 
 var attackTime = 0.01f;/*seconds*/   // optional parameter of underlying envelope follower
@@ -278,19 +278,25 @@ var releaseTime = 0.1f;/*seconds*/   // optional parameter of underlying envelop
 
 var limiter = new DynamicsProcessor(DynamicsMode.Limiter,
                                     sr,
-                                    compressionThreshold,
+                                    threshold,
                                     9, // i.e. ratio 9:1
                                     makeupGain,
                                     attackTime,
                                     releaseTime);
 
-var compressor = new DynamicsProcessor(DynamicsMode.Limiter, sr, compressionThreshold, 2);
+var compressor = new DynamicsProcessor(DynamicsMode.Compressor, sr, threshold, 2);
 
-var expander = new DynamicsProcessor(DynamicsMode.Expander, sr, compressionThreshold, 2);
+var expander = new DynamicsProcessor(DynamicsMode.Expander, sr, threshold, 2);
 
-var noiseGate = new DynamicsProcessor(DynamicsMode.NoiseGate, sr, compressionThreshold, 7);
+var noiseGate = new DynamicsProcessor(DynamicsMode.NoiseGate, sr, threshold, 7);
 
 // all parameters of DynamicsProcessor can be changed anytime during processing
+
+limiter.Ratio = 8; /* 8:1 */
+limiter.Threshold = -12/*dBFS*/;
+limiter.MakeupGain = 0/*dB*/;
+limiter.Attack = 0.03/*seconds*/;
+limiter.Release = 0.12/*seconds*/;
 
 // ...
 
