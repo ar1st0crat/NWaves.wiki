@@ -1,3 +1,5 @@
+Experienced DSP engineers may find also [this document](https://github.com/ar1st0crat/NWaves/wiki/NWaves-for-MATLAB-and-sciPy-users) useful.
+
 Contents:
 
 1) [General notes](#general-notes)
@@ -7,7 +9,8 @@ Contents:
    3) [FIR filter design](#fir-filter-design)
    4) [IIR filter design](#iir-filter-design)
    5) [Combining filters](#combining-filters)
-   6) [Polyphase filters](#polyphase-filters)
+   6) [Second-order sections (SOS)](#second-order-sections)
+   7) [Polyphase filters](#polyphase-filters)
 3) [Filtering](#filtering)
 4) [IIR filters](#iir-filters)
    1) [One pole filters](#one-pole-filters)
@@ -43,7 +46,7 @@ In the most general sense, the *filter* (*system*), is basically anything that s
 
 ```IFilter``` interface defines the contract for *offline* filter, whereas ```IOnlineFilter``` defines the contract for *online* filter. The term 'offline' means that the filtering routine accepts entire signal, processes it and returns the entire signal as well (```ApplyTo()``` method). Online filters, on the other hand, allow processing sample after sample (returning each new sample immediately). Usually they maintain some state under the hood, and this state can be reset (```Reset()``` method).
 
-Ideally, all actual filters would implement both interfaces, and ```ApplyTo()``` method would simply reduce to calling / inlining the ```Process()``` method sample after sample. And this is how most filters are implemented in NWaves.
+Ideally, all actual filters would implement both interfaces, and ```ApplyTo()``` method would simply reduce to calling / inlining the ```Process()``` method sample after sample. And this is how most filters are implemented in NWaves. Yet, there are situations when alternative implementation of  ```ApplyTo()``` is better in terms of performance.
 
 Filters broadly fall into two categories:
 - linear filters
@@ -82,7 +85,7 @@ Transfer function is another representation of an LTI system, where time delay c
 
 So the denominator is the recursive part, and numerator is combined from non-recursive coefficients. The denominator of FIR filters is simply array of one number {1}.
 
-IIR and FIR filters have their own classes in NWaves - ```IirFilter``` and ```FirFilter``` respectively. They inherit from ```LtiFilter``` class. 
+IIR and FIR filters have their own classes in NWaves - ```IirFilter``` and ```FirFilter``` respectively. They inherit from ```LtiFilter``` class. There's also the third powerful and useful subclass - ```ZiFilter```, and we'll talk about it later. 
 
 There are two ways to construct them:
 
@@ -91,7 +94,7 @@ There are two ways to construct them:
 
 The difference is important: in the first case filter object will aggregate TF object; in the second case the internal reference to TF will always be null and calling ```Tf``` property will create ```TransferFunction``` object on the fly from filter coefficients.
 
-The reason for this design decision is (in short): ```FirFilter``` / ```IirFilter``` classes are used only for filtering. Everything related to filter design & analysis as of ver.0.9.2 is concentrated in ```TransferFunction``` class. Prior to ver.0.9.2 FDA responsibilities were somewhat mixed between filters and TF (for example, the ```FrequencyResponse()``` method was part of filters and not TF, although this concept is related to FDA, not to filtering process per se).
+The reason for this design decision is (in short): ```FirFilter``` / ```IirFilter``` classes are used only for filtering. Everything related to filter design & analysis is concentrated in ```TransferFunction``` class. Prior to ver.0.9.2 FDA responsibilities were somewhat mixed between filters and TF (for example, the ```FrequencyResponse()``` method was part of filters and not TF, although this concept is related to FDA, not to filtering process per se).
 
 Prior to ver.0.9.2 filter objects contained arrays of both 32-bit and 64-bit coefficients although filtering was (and still is) done with 32-bit floats and FDA was (and still is) done with 64-bit doubles.
 
@@ -174,11 +177,13 @@ Let's take a closer look at the ```TransferFunction``` class:
 - tf.Zeros
 - tf.Poles
 - tf.Normalize
+- tf.ZpToTf
+- tf.TfToZp
+- tf.StateSpace
+- tf.Zi
 - tf = tf1 + tf2
 - tf = tf1 * tf2
 - tf.ToCsv / tf.FromCsv
-- tf.ZpToTf
-- tf.TfToZp
 
 *Impulse response* is the signal produced by LTI filter in response to a unit impulse signal {1, 0, 0, 0, ...}. By default the length of calculated impulse and frequency responses is set to 512.
 
@@ -200,13 +205,25 @@ var tf1 = new TransferFunction(b, a);
 // 2 zeros: 0.2 + 0.3i and 0.2 - 0.3i
 // 1 pole:  0.6
 
+
+// old-style - via ComplexDiscreteSignal:
+
 var zeros = new ComplexDiscreteSignal(1, new[] { 0.2, 0.2 }, new[] { 0.3, -0.3 });
 var poles = new ComplexDiscreteSignal(1, new[] { 0.6 },      new[] { 0 });
 
 var tf2 = new TransferFunction(zeros, poles);
+
+
+// new-style - via Complex[]:
+
+var zeros = new Complex[] { new Complex(0.2, 0.3), new Complex(0.2, -0.3) };
+var poles = new Complex[] { (Complex)0.6 };
+
+var tf2 = new TransferFunction(zeros, poles);
+
 ```
 
-Zeros and poles are given as objects of convenient class ```ComplexDiscreteSignal```.
+Zeros and poles are stored as ```Complex[]```.
 
 ```TransferFunction``` class provides static methods ```ZpToTf()``` and ```TfToZp()``` for switching between zero/poles and numerator/denominator coefficients. Note, for root finding the Durand-Kerner algorithm is used, and it becomes numerically unstable if the polynomial order exceeds value about 50. It's an iterative algorithm - you can change max number of iterations if necessary (by default, it's 25000).
 
@@ -268,7 +285,32 @@ using (var stream = new FileStream("tf.csv", FileMode.Create))
 }
 ```
 
+To sum up:
+
+```LtiFilter``` subclasses:
+
+- ```FirFilter```
+- ```IirFilter```
+- ```ZiFilter``` (conceptually, also an IIR filter)
+
+Their implementations are optimized according to their nature and purposes. So use them accordingly. For example, the following construction is completely valid, and all three filters will produce the same results:
+
+```C#
+
+var filter1 = new FirFilter(kernel);
+var filter2 = new IirFilter(kernel, new[] { 1.0 });
+var filter3 = new ZiFilter(kernel, new[] { 1.0 });
+
+```
+
+However, obviously, the first version should be preferred, since: 1) it's the FIR filter conceptually; 2) it works faster.
+
+```ZiFilter``` should be preferred over ```IirFilter``` _in cases when number of numerator coeffs is equal or close to the number of denominator coeffs_. Conceptually they don't differ, but the performance of the former is [much better in these cases](https://github.com/ar1st0crat/NWaves/tree/master/NWaves.Benchmarks). But what is ```ZiFilter```, anyway?
+
+
 #### State space
+
+```ZiFilter``` is .
 
 
 #### FIR filter design
@@ -279,7 +321,6 @@ FIR filters can be designed using following well-known techniques:
 - Window method (sinc)
 - Remez / Parks-McClellan method (equiripple)
 
-Due to NWaves limitations, in all cases filter kernel size must be odd number, otherwise exception will be thrown.
 
 #### Frequency sampling
 
@@ -287,7 +328,7 @@ You need to specify uniformly sampled frequency response (magnitude and optional
 
 ```C#
 double[] kernel1 = DesignFilter.Fir(43, magnitudeResponse);
-double[] kernel2 = DesignFilter.Fir(43, magnitudeResponse, phaseResponse, windowType.Kaiser);
+double[] kernel2 = DesignFilter.Fir(43, magnitudeResponse, phaseResponse, WindowType.Kaiser);
 
 // for filtering:
 var lowpass1 = new FirFilter(kernel1);
@@ -302,9 +343,9 @@ var lowpass2 = new FirFilter(new TransferFunction(kernel2));
 ```C#
 // design LP, HP, BP, BS filters:
 
-double[] lpKernel = DesignFilter.FirWinLp(123, 0.12, windowType.Kaiser);
+double[] lpKernel = DesignFilter.FirWinLp(123, 0.12, WindowType.Kaiser);
 double[] hpKernel = DesignFilter.FirWinHp(97,  0.32);
-double[] bpKernel = DesignFilter.FirWinBp(317, 0.32, 0.42, windowType.Kaiser);
+double[] bpKernel = DesignFilter.FirWinBp(317, 0.32, 0.42, WindowType.Kaiser);
 double[] bsKernel = DesignFilter.FirWinBs(239, 0.32, 0.42);
 
 // for filtering:
@@ -312,6 +353,25 @@ var lpFilter = new FirFilter(lpKernel);
 
 // for FDA:
 var hpFilter = new FirFilter(new TransferFunction(hpKernel));
+
+```
+
+Fractional delay design:
+
+```C#
+
+var delay = 0.25;
+
+// design LP, HP, BP, BS filters:
+
+double[] lpKernel = DesignFilter.FirWinFdLp(123, 0.12, delay, WindowType.Kaiser);
+double[] hpKernel = DesignFilter.FirWinFdHp(97,  0.32, delay);
+double[] bpKernel = DesignFilter.FirWinFdBp(317, 0.32, 0.42, delay, WindowType.Kaiser);
+double[] bsKernel = DesignFilter.FirWinFdBs(239, 0.32, 0.42, delay);
+
+// + AP (all-pass) filter:
+
+double[] apKernel = DesignFilter.FirWinFdAp(101, delay);
 
 ```
 
@@ -417,6 +477,24 @@ var ellip = new Elliptic.LowPassFilter(freq, order, ripplePassDb, attenuateDb);
 
 Note. For Bessel filters usually the design procedure is different. For better phase behaviour the so called *matched z-transform* is applied instead of bilinear transform. Hence, resulting filter may be not exactly the one you expect.
 
+Finally, let's consider additional IIR design methods that came from sciPy/MATLAB world:
+
+```C#
+
+var freq = 300.0/*Hz*/ / signal.SamplingRate;
+
+var notchTf = DesignFilter.IirNotch(freq, q);
+var peakTf = DesignFilter.IirPeak(freq, q);
+var combNotchTf = DesignFilter.IirCombNotch(freq, q);
+var combPeakTf = DesignFilter.IirCombPeak(freq, q);
+
+var filter = new IirFilter(notchTf);
+// or
+// var filter = new ZiFilter(notchTf);
+
+```
+
+
 #### Combining filters
 
 Just like transfer functions, LTI filters can be combined sequentially and parallelly. But don't forget that TF objects operate with doubles while filters operate with floats. So, for filtering the following code is OK, but the 64-bit precision will be lost:
@@ -441,6 +519,9 @@ var parallel = filter1 + filter2;
 filtered = parallel.ApplyTo(signal);
 ```
 
+
+#### Second-order sections
+
 There are also methods for working with Second-Order Sections (SOS) in ```DesignFilter``` class:
 
 ```C#
@@ -452,6 +533,7 @@ tf = DesignFilter.SosToTf(sos);
 
 // this simply does: sos[0] * sos[1] * ... * sos[n - 1]
 ```
+
 
 #### Polyphase filters
 
@@ -909,13 +991,12 @@ var adapted = Enumerable.Range(0, input.Length)
 var adaptedWeights = filter.Kernel;
 ```
 
-_Note. Prior to ver.0.9.3 all adaptive filters except ```RlsFilter``` had bugs in implementation. So update to 0.9.3 if you need correct behaviour of adaptive filters._
 
 ### Miscellaneous
 
 #### Median filter
 
-There are 2 implementations of median filtering: ```MedianFilter``` and ```MedianFilter2```. Both are identical to ```scipy.signal.medfilt()```. The former class should be preferred in most cases. The latter works slightly faster for small sizes of filter (size < 7). [See benchmarks](https://github.com/ar1st0crat/NWaves/tree/master/NWaves.Benchmarks).
+There are 2 implementations of median filtering: ```MedianFilter``` and ```MedianFilter2```. Both are identical to ```scipy.signal.medfilt()```. The former class should be preferred in most cases. The latter works slightly faster for small sizes of filter (size <= 5, approx.). [See benchmarks](https://github.com/ar1st0crat/NWaves/tree/master/NWaves.Benchmarks).
 
 #### Wiener filter
 
