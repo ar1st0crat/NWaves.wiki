@@ -3,10 +3,11 @@ Contents:
 1) [General notes](#general-notes)
 2) [Filter design and analysis](#filter-design-and-analysis-fda)
    1) [Transfer function and difference equation](#transfer-function-and-difference-equation)
-   2) [FIR filter design](#fir-filter-design)
-   3) [IIR filter design](#iir-filter-design)
-   4) [Combining filters](#combining-filters)
-   5) [Polyphase filters](#polyphase-filters)
+   2) [State space](#state-space)
+   3) [FIR filter design](#fir-filter-design)
+   4) [IIR filter design](#iir-filter-design)
+   5) [Combining filters](#combining-filters)
+   6) [Polyphase filters](#polyphase-filters)
 3) [Filtering](#filtering)
 4) [IIR filters](#iir-filters)
    1) [One pole filters](#one-pole-filters)
@@ -267,6 +268,8 @@ using (var stream = new FileStream("tf.csv", FileMode.Create))
 }
 ```
 
+#### State space
+
 
 #### FIR filter design
 
@@ -518,7 +521,7 @@ By default mode is set to ```Auto```, so NWaves will decide what method to use d
 
 Mode ```Custom``` is reserved.
 
-Note that in case of FIR offline filtering the resulting signal has length ```signal.Length + kernel.Length - 1``` according to the definition of convolution operation. _Accidental exception in ver.0.9.3 is ```PreEmphasisFilter``` that returns filtered signal having the same length as input signal (i.e. without one last sample)_.
+Note that in case of FIR offline filtering the resulting signal has length ```signal.Length + kernel.Length - 1``` according to the definition of convolution operation.
 
 ```C#
 // Process(sample) in loop -  for small kernels, OverlapAdd - for big kernels
@@ -587,7 +590,7 @@ void NewChunkAvailable(float[] chunk)
 }
 ```
 
-Emulate the frame-by-frame online processing in a loop:
+Emulate the frame-by-frame online processing in a loop (_only for illustration_):
 
 ```C#
 var frameSize = 128;
@@ -614,8 +617,12 @@ LTI filters allow changing their coefficients on-the-fly keeping the same delay 
     // if necessary:
     fir.ChangeKernel(newKernel);
 
+    iir.Change(tf); // transfer function
+
+    // or separately numerator / denominator:
     iir.ChangeNumeratorCoeffs(new[] { 1, 0.2f });
     iir.ChangeDenominatorCoeffs(new[] { 1, 0.5f, -0.3f });
+
 }
 ```
 
@@ -736,6 +743,14 @@ Like one-pole filters, BiQuad filters have ```Change()``` method.
 }
 ```
 
+And overloaded version that allows changing all coefficients manually:
+
+```C#
+
+filter.Change(b0, b1, b2, a0, a1, a2);
+
+```
+
 #### Feedback comb filter
 
 Difference equation:
@@ -797,8 +812,6 @@ Moving average filter of length N is very simple:
 
 ![img](http://latex.codecogs.com/svg.latex?y%5Bn%5D%3D%5Cfrac%7B1%7D%7BN%7Dx%5Bn%5D%2B%5Cfrac%7B1%7D%7BN%7Dx%5Bn-1%5D...%2B%5Cfrac%7B1%7D%7BN%7Dx%5Bn-%28N-1%29%5D%0D%0A)
 
-Size N must be odd number.
-
 ```C#
 var maFilter = new MovingAverageFilter(7);
 var smoothedSignal = maFilter.ApplyTo(signal);
@@ -814,6 +827,9 @@ This equation is implemented in class ```MovingAverageRecursiveFilter``` inherit
 var maFilter = new MovingAverageRecursiveFilter(11);
 var smoothedSignal = maFilter.ApplyTo(signal);
 ```
+
+IIR (recursive) implementation is expectedly much faster. [See benchmarks](https://github.com/ar1st0crat/NWaves/blob/master/NWaves.Benchmarks/MovingAverageFilters.cs).
+
 
 #### Feedforward comb filter
 
@@ -899,7 +915,7 @@ _Note. Prior to ver.0.9.3 all adaptive filters except ```RlsFilter``` had bugs i
 
 #### Median filter
 
-Identical to ```scipy.signal.medfilt()```.
+There are 2 implementations of median filtering: ```MedianFilter``` and ```MedianFilter2```. Both are identical to ```scipy.signal.medfilt()```. The former class should be preferred in most cases. The latter works slightly faster for small sizes of filter (size < 7). [See benchmarks](https://github.com/ar1st0crat/NWaves/tree/master/NWaves.Benchmarks).
 
 #### Wiener filter
 
@@ -915,5 +931,25 @@ The following classes are available for working with double precision:
 - ```IirFilter64```
 - ```OlsBlockConvolver64```
 - ```OlaBlockConvolver64```
+- ```StereoFilter64```
+- ```FilterChain64```
 
-Algorithmically they are completely identical to their 32-bit counterparts.
+Algorithmically they are completely identical to their 32-bit counterparts. Method ```ApplyTo()``` accepts ```double[]``` instead of ```DiscreteSignal```.
+
+```C#
+var butter = new Butterworth.LowPassFilter(0.12, 4);
+var filter = new IirFilter64(butter.Tf);
+
+double[] samples/* = GetSamples()*/;
+
+double[] filtered = filter.ApplyTo(samples);
+
+//while (new sample is available)
+{
+    double outputSample = filter.Process(sample);
+    // ...
+}
+
+filter.Reset();
+
+```
