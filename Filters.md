@@ -12,22 +12,23 @@ Contents:
    6) [Second-order sections (SOS)](#second-order-sections)
    7) [Polyphase filters](#polyphase-filters)
 3) [Filtering](#filtering)
-4) [IIR filters](#iir-filters)
+4) [Numerical problems](#numerical-problems)
+5) [IIR filters](#iir-filters)
    1) [One pole filters](#one-pole-filters)
    2) [BiQuad filters](#biquad-filters)
    3) [Feedback comb filter](#feedback-comb-filter)
    4) [DC removal filter](#dc-removal-filter)
    5) [RASTA filter](#rasta-filter)
-5) [FIR filters](#fir-filters)
+6) [FIR filters](#fir-filters)
    1) [Moving average filter](#moving-average-filter)
    2) [Feedforward comb filter](#feedforward-comb-filter)
    3) [Pre-emphasis filter](#pre-emphasis-filter)
    4) [Savitzky-Golay filter](#savitzky-golay-filter)
-6) [Adaptive filters](#adaptive-filters)
-7) [Miscellaneous](#miscellaneous)
+7) [Adaptive filters](#adaptive-filters)
+8) [Miscellaneous](#miscellaneous)
    1) [Median filter](#median-filter)
    2) [Wiener filter](#wiener-filter)
-8) [64-bit filters](#64-bit-filters)
+9) [64-bit filters](#64-bit-filters)
 
 ***
 
@@ -310,7 +311,79 @@ However, obviously, the first version should be preferred, since: 1) it's the FI
 
 #### State space
 
-```ZiFilter``` is .
+```ZiFilter``` is the special implementation of IIR filter based on state vector (instead of delay lines).
+
+Any LTI filter with order M has a state space representation ```A, B, C, D```, for which the output _y_ of the filter can be expressed as:
+
+```C#
+
+z[n + 1] = A * z[n] + B * x[n]
+y[n]     = C * z[n] + D * x[n]
+
+```
+
+More info about state space representation [can be found here](https://www.dsprelated.com/freebooks/filters/State_Space_Filters.html).
+
+Transfer function can be constructed from state space:
+
+```C#
+var ss = new StateSpace { A=a, B=b, C=c, D=d };
+var tf = new TransferFunction(ss);
+```
+
+And vice versa - state space can be obtained from TF:
+
+```C#
+var tf = new TransferFunction(num, den);
+var ss = tf.StateSpace;
+// then get ss.A, ss.B, ss.C, ss.D
+```
+
+Main features of ```ZiFilter```:
+
+- allows setting initial state (initial conditions for filter delays)
+
+```C#
+
+var n = Math.Max(num.Length, den.Length);
+var zi = new float[n];
+
+// fill zi
+// ...
+
+var filter = new ZiFilter(num, den);
+filter.Init(zi);
+var y = filter.ApplyTo(x);
+
+
+// sciPy analog:
+
+y = lfilter(num, den, x, zi=zi)
+
+```
+
+- provides method for zero-phase filtering:
+
+```C#
+
+var filter = new ZiFilter(num, den);
+var y = filter.ZeroPhase(x);
+
+// also you can set padLength:
+// var y = filter.ZeroPhase(x, padLength)
+
+// by default padLength is 3*(max(len(num), len(den))-1)
+// as in MATLAB, as well
+
+
+// sciPy analog:
+
+// p = 3*(max(len(num), len(den))-1)
+// y = filtfilt(num, den, x, padlen=p)
+
+```
+
+- significantly faster than ```IirFilter``` in case when TF numerator and denominator length are equal (e.g. Butterworth, Elliptic, Chebyshev, Bessel filters are implemented as ZiFilters as of ver.0.9.5).
 
 
 #### FIR filter design
@@ -525,9 +598,37 @@ filtered = parallel.ApplyTo(signal);
 There are also methods for working with Second-Order Sections (SOS) in ```DesignFilter``` class:
 
 ```C#
+// get array of SOS from TF:
 TransferFunction[] sos = DesignFilter.TfToSos(tf);
 
 // now we can create IIR filters from each TF in sos array...
+
+var filters = sos.Select(tf => new IirFilter(tf));
+
+// then we can apply filters sequentially manually:
+foreach (var s in samples)
+{
+    var y = s;
+    foreach (var f in filter)
+         y = f.Process(y)
+}
+
+// but it's better to use FilterChain class
+
+var filter = new FilterChain(sos);       // constructor from IEnumerable<TransferFunction>
+// or
+//var filter = new FilterChain(filters); // constructor from IEnumerable<IOnlineFilter>
+
+var y = filter.ApplyTo(x);
+
+// or process samples online:
+//    ... outSample = filter.Process(sample);
+
+```
+
+Reverse operation:
+
+```C#
 
 tf = DesignFilter.SosToTf(sos);
 
@@ -736,6 +837,11 @@ At any time new filter can be added to the chain or removed:
 chain.Add(filter3);
 chain.RemoveAt(0);
 ```
+
+### Numerical problems
+
+In FDA and filtering the numerical problems may arise. Some of them (and how to address them in NWaves) [are described here](https://colab.research.google.com/drive/1A_y7sTt3qJoQMyhSv-tOT_pv6-pk4a8d?usp=sharing#scrollTo=AHf_z-EJ3lnn).
+
 
 ### IIR filters
 
