@@ -1,3 +1,11 @@
+#### Version 0.9.5.1
+
+- Include XML documentation in nuget package
+- Correct naming of methods ```NormalizePeak()``` / ```ChnagePeak()```
+- Add interpolation in ```DesignFilter.Fir()``` method
+- Update wiki docs
+- _Update/clean-up XML docs/comments in codebase_
+
 ### Version 0.9.5
 
 - Multi-target package to .NET Standard 2.0 and .NET 5
