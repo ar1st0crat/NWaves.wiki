@@ -390,26 +390,10 @@ var y = filter.ZeroPhase(x);
 
 FIR filters can be designed using following well-known techniques:
 
-- Frequency sampling
 - Window method (sinc)
+- Frequency sampling
 - Remez / Parks-McClellan method (equiripple)
 
-
-#### Frequency sampling
-
-You need to specify uniformly sampled frequency response (magnitude and optionally phase):
-
-```C#
-double[] kernel1 = DesignFilter.Fir(43, magnitudeResponse);
-double[] kernel2 = DesignFilter.Fir(43, magnitudeResponse, phaseResponse, WindowType.Kaiser);
-
-// for filtering:
-var lowpass1 = new FirFilter(kernel1);
-
-// for FDA:
-var lowpass2 = new FirFilter(new TransferFunction(kernel2));
-
-```
 
 #### Sinc-window method
 
@@ -445,6 +429,40 @@ double[] bsKernel = DesignFilter.FirWinFdBs(239, 0.32, 0.42, delay);
 // + AP (all-pass) filter:
 
 double[] apKernel = DesignFilter.FirWinFdAp(101, delay);
+
+```
+
+#### Frequency sampling
+
+Function ```DesignFilter.Fir()``` designs FIR filter using frequency sampling approach. It's essentially identical to sciPy's ```firwin2``` function and MATLAB's ```fir2``` function. You need to provide array of ordered frequencies (frequency sampling points) in range ```[0..0.5]``` and array of gains (desired magnitude response) at these frequencies). The method linearly interpolates magnitude response from given points to ```fftSize``` points, then does IFFT and windowing.
+
+By default, the FFT size is auto-computed. If it is set explicitly, then ```fftSize/2 + 1``` must exceed the filter order.
+
+Array of frequencies can be null. In this case the FFT size must be provided and the array of gains must contain ```fftSize/2 + 1``` values. Frequencies will be uniformly sampled on range ```[0..0.5]```.
+
+```C#
+
+var order = 19;
+
+// Assuming the following frequencies in sciPy / MATLAB:
+// freqs = [0, 0.25, 0.5, 0.54, 0.75, 1.0 ]
+
+// in NWaves frequencies are in range [0..0.5], so divide by 2:
+double[] freqs = { 0, 0.125, 0.25, 0.27, 0.375, 0.5 };
+
+// Lowpass filter gain
+double[] gains1 = { 1, 1, 1, 0.9, 0, 0 };
+// Highpass filter gain
+double[] gains2 = { 0, 0, 0.9, 1, 1, 1 };
+
+var kernel1 = DesignFilter.Fir(order, freqs, gains1);
+var kernel2 = DesignFilter.Fir(order, freqs, gains2, fftSize: 256);
+
+// for filtering:
+var lowpass = new FirFilter(kernel1);
+
+// for FDA:
+var highpass = new FirFilter(new TransferFunction(kernel2));
 
 ```
 
