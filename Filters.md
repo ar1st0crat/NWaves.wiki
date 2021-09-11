@@ -601,6 +601,14 @@ var filtered = cascade.ApplyTo(signal);
 var filtered = filter.ApplyTo(signal);
 filtered = firFilter.ApplyTo(filtered);
 filtered = notchFilter.ApplyTo(filtered);
+
+
+// same but with double precision ("FDA-first", or "TF-first", approach):
+
+var cascadeTf = filter.Tf * firFilter.Tf * notchFilter.Tf;
+var cascadeFilter = new IirFilter(cascadeTf);
+var filtered = cascadeFilter.ApplyTo(signal);
+
 ```
 
 Parallel:
@@ -608,6 +616,14 @@ Parallel:
 ```C#
 var parallel = filter1 + filter2;
 filtered = parallel.ApplyTo(signal);
+
+
+// same but with double precision ("FDA-first", or "TF-first", approach):
+
+var parallelTf = filter1.Tf + filter2.Tf;
+var parallelFilter = new IirFilter(parallelTf);
+var filtered = parallelFilter.ApplyTo(signal);
+
 ```
 
 
