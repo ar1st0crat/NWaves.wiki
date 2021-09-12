@@ -58,6 +58,9 @@ void ProcessData(float[] data)
     filter.Process(data, output);
     //filter.Process(data, data);    // or in-place
 }
+
+filter.Reset();
+
 ```
 
 [Read more about online filtering](https://github.com/ar1st0crat/NWaves/wiki/Filters#online-filtering)
@@ -201,7 +204,7 @@ If you're getting a row of NANs at random frames samples, check that ```MfccExtr
 
 #### FIR filters and block convolution
 
-If filter order exceeds approx. 60-65, don't call ```filter.Process(sample)```. Switch to block convolvers instead:
+If filter order exceeds approx. 60-65, don't call ```filter.Process(sample)``` (filtering will be slow, since in case of _online_ filtering ```FirFilter``` does not provide options for using a (faster) _block convolution_). Switch to block convolvers (```OlsBlockConvolver``` or ```OlaBlockConvolver```) instead:
 
 ```C#
 var kernel = DesignFilter.FirWinLp(431, 0.12);
@@ -221,12 +224,15 @@ var blockConvolver = OlsBlockConvolver(kernel, 2048);
     var outputSample = blockConvolver.Process(sample);
 }
 
+blockConvolver.Reset();
+
 // or:
 // while new input buffer is available
 {
     blockConvolver.Process(input, output);
     // blockConvolver.Process(input, input);  // or in-place
 }
+
 ```
 
 
