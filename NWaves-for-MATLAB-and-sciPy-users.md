@@ -295,9 +295,9 @@ var h4 = DesignFilter.FirWinBp(order, 0.1, 0.3,
 
 ```Python
 order = 19
-freqs = [ 0, 0.25, 0.5, 0.54, 0.75, 1.0 ]
-gain = [ 1, 1, 1, 0.9, 0, 0 ]
-kernel = firwin2(order, freqs, gain, window='blackman')
+freqs = [0, 0.25, 0.5, 0.54, 0.75, 1.0]
+gain = [1, 1, 1, 0.9, 0, 0]
+kernel = firwin2(order, freqs, gain)
 ```
 
 </td>
@@ -307,7 +307,8 @@ kernel = firwin2(order, freqs, gain, window='blackman')
 var order = 19;
 double[] freqs = { 0, 0.125, 0.25, 0.27, 0.375, 0.5 };
 double[] gains = { 1, 1, 1, 0.9, 0, 0 };
-var kernel = DesignFilter.Fir(order, freqs, gains);
+var kernel = DesignFilter.Fir(order, freqs, gains,
+                              WindowType.Hamming);
 ```
 
 </td>
@@ -337,7 +338,8 @@ var remez = new Remez(order, freqs, response, weights);
 var kernel = remez.Design();
 
 // or in this particular case, also:
-kernel = DesignFilter.FirEquirippleLp(57, 0.15, 0.17, 0.01, 0.1);
+kernel = DesignFilter.FirEquirippleLp(57, 0.15, 0.17,
+                                          0.01, 0.1);
 ```
 
 </td>
