@@ -824,6 +824,37 @@ for (int i = 0; i + frameSize < input.Length; i += frameSize)
 }
 ```
 
+If FIR filter order exceeds approx. 60-65, don't call ```filter.Process(sample)``` (filtering will be slow, since in case of _online_ filtering ```FirFilter``` does not provide options for using a (faster) _block convolution_). Switch to block convolvers (```OlsBlockConvolver``` or ```OlaBlockConvolver```) instead:
+
+```C#
+var kernel = DesignFilter.FirWinLp(431, 0.12);
+var filter = new FirFilter(kernel);
+
+var blockConvolver = OlsBlockConvolver.FromFilter(filter, 2048);
+// usually the second parameter is approx. 4N, where N is filter order
+
+// or without creating filter object:
+var blockConvolver = OlsBlockConvolver(kernel, 2048);
+```
+
+```C#
+// processing loop:
+// while new input sample is available
+{
+    var outputSample = blockConvolver.Process(sample);
+}
+
+blockConvolver.Reset();
+
+// or:
+// while new input buffer is available
+{
+    blockConvolver.Process(input, output);
+    // blockConvolver.Process(input, input);  // or in-place
+}
+
+```
+
 LTI filters allow changing their coefficients on-the-fly keeping the same delay line (state). It's very useful if the filter needs to be changed online, during its work:
 
 ```C#
