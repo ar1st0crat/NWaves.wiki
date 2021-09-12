@@ -8,9 +8,9 @@ There are some not obvious usage and performance tips, so feel free to ask quest
 
 [3) I want to get MFCCs like in librosa](#i-want-to-get-mfcc-like-in-librosa)
 
-[4) What's the most efficient way of processing data online?](#whats-the-most-efficient-way-of-processing-data-online)
+[4) MfccExtractor produces strange results](#mfccextractor-produces-strange-results)
 
-[5) MfccExtractor produces strange results](#mfccextractor-produces-strange-results)
+[5) Tips for efficient online data processing](#tips-for-efficient-online-data-processing)
 
 ---
 
@@ -45,19 +45,23 @@ Filters have state, so call ```filter.Reset()``` if you need to start filtering 
 // preferred way for offline filtering:
 var filtered = filter.ApplyTo(signal);
 
+
 // online filtering:
-// foreach (sample)
-//    filteredSample = filter.Process(sample)
-//
+
+foreach (var sample in onlineSamples)
+    filteredSample = filter.Process(sample)
+
 // or new chunk is available:
 //
-// float[] output = new float[MAX];
-//
-// void ProcessData(float[] data)
-//{
-//    filter.Process(data, output);
-//}
+void ProcessData(float[] data)
+{
+    filter.Process(data, output);
+    //filter.Process(data, data);    // or in-place
+}
 ```
+
+[Read more about online filtering](https://github.com/ar1st0crat/NWaves/wiki/Filters#online-filtering)
+
 
 #### Second-Order Sections (SOS)
 
@@ -188,12 +192,16 @@ var mfccs = extractor.ParallelComputeFrom(signal);
 
 And there are even more options - [read here](https://github.com/ar1st0crat/NWaves/wiki/Feature-extractors#mfccpncc)
 
+### MfccExtractor produces strange results
 
-### What's the most efficient way of processing data online?
+If you're getting a row of NANs at random frames samples, check that ```MfccExtractor``` instance is not shared by several threads (it's not thread-safe). If you need parallelization and better performance, call ```extractor.ParallelComputeFrom()``` method. If there's a crucial need for your own parallelization scheme, create a separate extractor for each task.
 
-FIR filters:
 
-If filter order exceeds 70-80, don't call ```filter.Process(sample)```. SWitch to block convolvers instead:
+### Tips for efficient online data processing
+
+#### FIR filters and block convolution
+
+If filter order exceeds approx. 60-65, don't call ```filter.Process(sample)```. Switch to block convolvers instead:
 
 ```C#
 var kernel = DesignFilter.FirWinLp(431, 0.12);
@@ -217,19 +225,59 @@ var blockConvolver = OlsBlockConvolver(kernel, 2048);
 // while new input buffer is available
 {
     blockConvolver.Process(input, output);
+    // blockConvolver.Process(input, input);  // or in-place
 }
 ```
 
 
-IIR:
+#### SOS filtering
 
-SOS -> FilterChain
+If you do IIR filtering and you face numerical problems with ```IirFilter/ZiFilter``` then switch to second-order sections (SOS):
 
-Spectral analysis:
+1) obtain SOS via ```DesignFilter.TfToSos()```
+2) construct ```FilterChain``` and use it as a filter
 
-reuse memory whenever possible (output buffer).
+```C#
 
+var tf = new Butterworth.BandPassFilter(0.1, 0.16, 7).Tf;
 
-### MfccExtractor produces strange results
+TransferFunction[] sos = DesignFilter.TfToSos(tf);
 
-If you're getting a row of NANs at random frames samples, check that ```MfccExtractor``` instance is not shared by several threads (it's not thread-safe). If you need parallelization and better performance, call ```extractor.ParallelComputeFrom()``` method. If there's a crucial need for your own parallelization scheme, create a separate extractor for each task.
+var sosFilter = new FilterChain(sos);
+
+var y = sosFilter.ApplyTo(x);
+
+// or process samples online:
+//    ... outSample = sosFilter.Process(sample);
+
+```
+
+If the filter is still amplifying signal too much, try re-estimating gain:
+
+```C#
+
+// ========== setup filter ===========
+ 
+var order = 10;
+var filter = new Filters.Butterworth.BandPassFilter(4f / 250, 8f / 250, order);
+var sos = DesignFilter.TfToSos(filter.Tf);
+var filters = new FilterChain(sos);
+ 
+// =========== filtering ==============
+ 
+var gain = filters.EstimateGain();
+var filteredSignal = filters.ApplyTo(signal, gain);
+ 
+// or in a loop
+ 
+//while (<inputSample is available>)
+//{
+//    var outputSample = filters.Process(inputSample, gain);
+//    ...
+//}
+
+```
+
+#### Spectral analysis
+
+[Reuse memory whenever possible](https://github.com/ar1st0crat/NWaves/wiki/Transforms#efficient-spectral-processing)
