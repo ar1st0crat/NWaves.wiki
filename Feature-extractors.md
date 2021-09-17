@@ -317,6 +317,8 @@ onlineExtractor.EnsureSizeFromSeconds(1.5/*sec*/);
 
 ```
 
+Methods ```VectorCount(int dataSize)``` and ```VectorCount(double seconds)``` return the maximally possible number of output feature vectors (based on maximally possible online data portion size in sample count or its duration in seconds, respectively). This number is intended to be used for pre-allocation of feature vector lists.
+
 #### Important note
 
 If you're going to manually do online processing calling ```ProcessFrame()``` method (not recommended approach), keep in mind that extractors don't do pre-emphasis and windowing in ```ProcessFrame()``` method even if you've specified corresponding parameters in extractor's constructor! Pre-processing of each frame (if it's needed) in this case must be done manually:
