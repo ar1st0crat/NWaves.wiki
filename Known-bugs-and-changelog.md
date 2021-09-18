@@ -1,10 +1,11 @@
-#### Version 0.9.5.1
+### Version 0.9.6
 
+- Massively update/cleanup XML comments and docs
 - Include XML documentation in nuget package
-- Correct naming of methods ```NormalizePeak()``` / ```ChnagePeak()```
-- Add interpolation in ```DesignFilter.Fir()``` method
-- Update wiki docs
-- _Update/clean-up XML docs/comments in codebase_
+- Minor enhancements / bugfixes:
+  - Correct naming of methods ```NormalizePeak()``` / ```ChnagePeak()```
+  - Better implementation of ```DesignFilter.Fir()``` method
+  - Better implementation of ```OnlineFeatureExtractor.VectorCount()``` method
 
 ### Version 0.9.5
 
