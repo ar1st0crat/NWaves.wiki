@@ -323,24 +323,23 @@ var rmsChanged = Operation.ChangeRms(signal, -6/*dB*/);
 
 ```
 
-Unfortunately, with peak normalization, _function naming_ is not consistent (it will be fixed in the next version of NWaves):
+Same goes to peak normalization:
 
 ```C#
 
-// despite the name, this function works similarly to ChangeRms(), not NormalizeRms():
+var peakNorm = Operation.NormalizePeak(signal, -6/*dBFS*/);
+// -6 dBFS means 6 dB decrease relative to 1.0 (full scale), i.e. approx. 0.5
 
-var peakNorm = Operation.NormalizePeak(signal, -6/*dB*/);    // should be named "ChangePeak()"
-
-
-// Achieving the correct NormalizePeak() behaviour is easy, though:
-
-var peakNorm2 = Operation.NormalizePeak(signal, -6/*dB*/);
-peakNorm2.Attenuate(signal.Samples.Max(x => Math.Abs(x)));
+var peakChanged = Operation.ChangePeak(signal, -6/*dB*/);
+// -6 dB means 6 dB decrease relative to current peak level of the signal
 
 // So, for example, if signal.Peak() = 0.12
 // then
-//   peakNorm.Peak() = 0.06 (approx.)
-//   peakNorm2.Peak() = 0.5 (approx.)
+//   peakNorm.Peak() = 0.5 (approx.)
+//   peakChanged.Peak() = 0.06 (approx.)
+
+// Extension method Peak():
+// float Peak(this DiscreteSignal s) => s.Samples.Max(x => Math.Abs(x));
 
 ```
 
