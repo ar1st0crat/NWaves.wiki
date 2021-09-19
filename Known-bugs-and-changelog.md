@@ -2,8 +2,9 @@
 
 - Massively update/cleanup XML comments and docs
 - Include XML documentation in nuget package
+- Design refactorings (```IFeatureExtractor```, ```ITransform```, etc.)
 - Minor enhancements / bugfixes:
-  - Correct naming of methods ```NormalizePeak()``` / ```ChnagePeak()```
+  - Correct naming of methods ```NormalizePeak()``` / ```ChangePeak()```
   - Better implementation of ```DesignFilter.Fir()``` method
   - Better implementation of ```OnlineFeatureExtractor.VectorCount()``` method
 
