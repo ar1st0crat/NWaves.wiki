@@ -218,12 +218,9 @@ var mfccVectors = new List<float[]>();
      // including the case when the block is very small
      // and not suficient to compute any new feature vector.
 
-     // in this case check for null:
+     // in this case newVectors is simply an empty list
 
-     if (newVectors != null)
-     {
-         mfccVectors.AddRange(newVectors);
-     }
+     mfccVectors.AddRange(newVectors);
 }
 
 mfccExtractor.Reset();
