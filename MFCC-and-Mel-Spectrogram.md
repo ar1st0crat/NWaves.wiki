@@ -1,6 +1,6 @@
 ## MFCC
 
-### NWaves and librosa / pytorch
+### NWaves and librosa / pyTorch
 
 Scheme:
 
@@ -9,9 +9,31 @@ Scheme:
 3) Nonlinearity: 10*Log10()
 4) DCT: 2N (default)
 
+pyTorch:
+
+```python
+n_fft = 2048
+win_length = None
+hop_length = 512
+n_mels = 40
+n_mfcc = 13
+
+mfcc_transform = T.MFCC(
+    sample_rate=sample_rate,
+    n_mfcc=n_mfcc,
+    melkwargs={
+      'n_fft': n_fft,
+      'n_mels': n_mels,
+      'hop_length': hop_length
+    }
+)
+
+mfcc = mfcc_transform(waveform)
+```
+
 _TODO_
 
-### NWaves and Kaldi / pytorch.kaldi.compliance
+### NWaves and Kaldi / pyTorch.kaldi.compliance
 
 Scheme:
 
@@ -21,7 +43,9 @@ Scheme:
 4) DCT: 2N
 5) and a lot of other parameters
 
-_TODO_
+```python
+m = torchaudio.compliance.kaldi.mfcc(waveform, frame_length=25, window_type='blackman', preemphasis_coefficient=0.97, remove_dc_offset=False)
+```
 
 ### NWaves and python_speech_features
 
@@ -33,6 +57,9 @@ Scheme:
 4) DCT: 2N
 
 ```python
+# s = s / 32768   # if samples are not in range [-1, 1]
+                  # (or don't normalize signal in NWaves)
+
 mfcc(
     signal,
     samplerate=16000,
