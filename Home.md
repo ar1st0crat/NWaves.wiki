@@ -6,6 +6,8 @@ ___
 [NWaves for MATLAB/sciPy users](https://github.com/ar1st0crat/NWaves/wiki/NWaves-for-MATLAB-and-sciPy-users)
 
 [Notes for non-experts in DSP](https://github.com/ar1st0crat/NWaves/wiki/Notes-for-non~experts-in-DSP) (must read)
+
+[MFCC and Mel-Spectrogram (librosa/Kaldi/PyTorch/python_speech_features)](https://github.com/ar1st0crat/NWaves/wiki/MFCC-and-Mel-Spectrogram)
 ___
 
 Contents:
