@@ -1,21 +1,21 @@
 ## MFCC
 
-### NWaves and librosa / pyTorch
+### NWaves and librosa / PyTorch
 
 Scheme:
 
 1) Spectrum: power spectrum (default) or magnitude spectrum
-2) Mel Filterbank: Slaney (default) or HTK-like
+2) Mel Filterbank: Slaney (default in librosa) or HTK-like (default in PyTorch)
 3) Nonlinearity: 10*Log10()
 4) DCT: 2N (default)
 
-pyTorch:
+PyTorch:
 
 ```python
-n_fft = 2048
+n_fft = 1024
 win_length = None
 hop_length = 512
-n_mels = 40
+n_mels = 24
 n_mfcc = 13
 
 mfcc_transform = T.MFCC(
@@ -28,12 +28,90 @@ mfcc_transform = T.MFCC(
     }
 )
 
-mfcc = mfcc_transform(waveform)
+mfcc = mfcc_transform(signal)
 ```
 
-_TODO_
+librosa:
 
-### NWaves and Kaldi / pyTorch.kaldi.compliance
+```python
+librosa.feature.mfcc(
+    signal,
+    sample_rate,
+    n_mfcc=13,
+    dct_type=2,
+    norm='ortho',
+    window='hann',
+    htk=True,
+    n_mels=24,
+    n_fft=1024,
+    hop_length=512,
+    center=False)
+```
+
+NWaves:
+
+```C#
+var fftSize = 1024;
+var melCount = 24;
+
+var mfccOptions = new MfccOptions
+{
+    SamplingRate = samplingRate,
+    FeatureCount = 13,
+    FrameSize = fftSize,
+    HopSize = 512,
+    FilterBankSize = melCount,
+    SpectrumType = SpectrumType.Power,
+    NonLinearity = NonLinearityType.ToDecibel,
+    DctType = "2N",
+    FftSize = fftSize,
+    Window = WindowType.Hann,
+    LogFloor = 1e-10f
+};
+```
+
+### NWaves and librosa only (Slaney mel-filterbank)
+
+librosa (```htk=False```):
+
+```python
+librosa.feature.mfcc(
+    signal,
+    sample_rate,
+    n_mfcc=13,
+    dct_type=2,
+    norm='ortho',
+    window='hann',
+    htk=False,
+    n_mels=40,
+    n_fft=1024,
+    hop_length=512,
+    center=False)
+```
+
+NWaves:
+
+```C#
+var fftSize = 1024;
+var melCount = 40;
+
+var mfccOptions = new MfccOptions
+{
+    SamplingRate = samplingRate,
+    FeatureCount = 13,
+    FrameSize = fftSize,
+    HopSize = 512,
+    FilterBank = FilterBanks.MelBankSlaney(melCount, fftSize, samplingRate),
+    SpectrumType = SpectrumType.Power,
+    NonLinearity = NonLinearityType.ToDecibel,
+    DctType = "2N",
+    FftSize = fftSize,
+    Window = WindowType.Hann,
+    LogFloor = 1e-10f
+};
+```
+
+### NWaves and Kaldi / PyTorch.kaldi.compliance
 
 Scheme:
 
@@ -45,6 +123,12 @@ Scheme:
 
 ```python
 m = torchaudio.compliance.kaldi.mfcc(waveform, frame_length=25, window_type='blackman', preemphasis_coefficient=0.97, remove_dc_offset=False)
+```
+
+NWaves:
+
+```C#
+// TODO
 ```
 
 ### NWaves and python_speech_features
@@ -135,6 +219,9 @@ for (var i = 0; i < mfccVectors.Count; i++)
 The code of ```PsfFilterbank``` function:
 
 ```C#
+/// <summary>
+/// Generates filterbank with weights identical to python_speech_features.
+/// </summary>
 float[][] PsfFilterbank(int samplingRate, int filterbankSize, int fftSize, double lowFreq = 0, double highFreq = 0)
 {
     var filterbank = new float[filterbankSize][];
@@ -214,7 +301,6 @@ melspec_librosa = librosa.feature.melspectrogram(
     hop_length=hop_length,
     win_length=win_length,
     center=False,
-    pad_mode="reflect",
     power=2.0,
     n_mels=n_mels,
     norm=None,
@@ -241,6 +327,9 @@ var mfccExtractor = new FilterbankExtractor(
        HopSize = hopSize,
        Window = WindowType.Hann,
        FilterBank = FilterBanks.Triangular(fftSize, samplingRate, FilterBanks.MelBands(melCount, samplingRate)),
+
+       // if power = 1.0
+       // SpectrumType = SpectrumType.Magnitude
    });
 
 ```
