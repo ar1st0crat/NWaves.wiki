@@ -4,8 +4,8 @@
 
 Scheme:
 
-1) Spectrum: power spectrum (default) or magnitude spectrum
-2) Mel Filterbank: Slaney (default in librosa) or HTK-like (default in PyTorch)
+1) Spectrum: power spectrum
+2) Mel Filterbank: HTK-like (default in PyTorch) or Slaney (default in librosa)
 3) Nonlinearity: 10*Log10()
 4) DCT: 2N (default)
 
@@ -34,18 +34,17 @@ mfcc = mfcc_transform(signal)
 librosa:
 
 ```python
-librosa.feature.mfcc(
-    signal,
-    sample_rate,
-    n_mfcc=13,
-    dct_type=2,
-    norm='ortho',
-    window='hann',
-    htk=True,
-    n_mels=24,
-    n_fft=1024,
-    hop_length=512,
-    center=False)
+# unfortunately, you'll need to call two methods separately
+# (because of two different meanings of the 'norm' parameter)
+
+melspec = librosa.feature.melspectrogram(
+  y=waveform.numpy()[0], sr=sample_rate, n_fft=n_fft,
+  win_length=win_length, hop_length=hop_length,
+  n_mels=n_mels, htk=True, norm=None)
+
+mfcc_librosa = librosa.feature.mfcc(
+  S=librosa.core.spectrum.power_to_db(melspec),
+  n_mfcc=n_mfcc, dct_type=2, norm='ortho')
 ```
 
 NWaves:
@@ -70,9 +69,55 @@ var mfccOptions = new MfccOptions
 };
 ```
 
+---
+
+If your calculations are based on method ```librosa.feature.mfcc``` like this:
+
+```python
+librosa.feature.mfcc(
+    signal,
+    sample_rate,
+    n_mfcc=13,
+    dct_type=2,
+    norm='ortho',
+    window='hann',
+    htk=True,
+    n_mels=24,
+    n_fft=1024,
+    hop_length=512,
+    center=False)
+```
+
+and you want a full compliance with it, you can specifiy the following settings in NWaves:
+
+```C#
+var fftSize = 1024;
+var melCount = 24;
+
+var freqs = FilterBanks.MelBands(melCount, samplingRate);
+var fbank = FilterBanks.Triangular(fftSize, samplingRate, freqs);
+FilterBanks.Normalize(melCount, freqs, fbank);
+
+var mfccOptions = new MfccOptions
+{
+    SamplingRate = samplingRate,
+    FeatureCount = 13,
+    FrameSize = fftSize,
+    HopSize = 512,
+    FilterBank = fbank,
+    SpectrumType = SpectrumType.Power,
+    NonLinearity = NonLinearityType.ToDecibel,
+    DctType = "2N",
+    FftSize = fftSize,
+    Window = WindowType.Hann,
+    LogFloor = 1e-10f
+};
+```
+
+
 ### NWaves and librosa only (Slaney mel-filterbank)
 
-librosa (```htk=False```):
+librosa (```htk=False```, i.e. Slaney mel-filterbank):
 
 ```python
 librosa.feature.mfcc(
