@@ -67,6 +67,11 @@ var mfccOptions = new MfccOptions
     Window = WindowType.Hann,
     LogFloor = 1e-10f
 };
+
+var extractor = new MfccExtractor(mfccOptions);
+var mfccVectors = extractor.ComputeFrom(signal);
+// or
+// var mfccVectors = extractor.ParallelComputeFrom(signal);
 ```
 
 ---
@@ -112,6 +117,11 @@ var mfccOptions = new MfccOptions
     Window = WindowType.Hann,
     LogFloor = 1e-10f
 };
+
+var extractor = new MfccExtractor(mfccOptions);
+var mfccVectors = extractor.ComputeFrom(signal);
+// or
+// var mfccVectors = extractor.ParallelComputeFrom(signal);
 ```
 
 
@@ -154,6 +164,11 @@ var mfccOptions = new MfccOptions
     Window = WindowType.Hann,
     LogFloor = 1e-10f
 };
+
+var extractor = new MfccExtractor(mfccOptions);
+var mfccVectors = extractor.ComputeFrom(signal);
+// or
+// var mfccVectors = extractor.ParallelComputeFrom(signal);
 ```
 
 ### NWaves and Kaldi / PyTorch.kaldi.compliance
@@ -167,14 +182,118 @@ Scheme:
 5) and a lot of other parameters
 
 ```python
-m = torchaudio.compliance.kaldi.mfcc(waveform, frame_length=25, window_type='blackman', preemphasis_coefficient=0.97, remove_dc_offset=False)
+
+# some parameters are omitted
+# since in most cases their default values are used
+
+torchaudio.compliance.kaldi.mfcc(
+    signal,
+    sample_frequency, 
+    num_ceps = 13,
+    num_mel_bins = 23,
+    frame_length = 25.0,
+    frame_shift = 10.0,
+    low_freq = 20.0,
+    high_freq = 0.0,
+    window_type = 'hanning',
+    cepstral_lifter = 22.0,
+    preemphasis_coefficient = 0.97,
+    remove_dc_offset = False,
+    use_energy = False
+)
 ```
 
-NWaves:
+Let's consider two cases separately:
+
+- ```remove_dc_offset=False```
+- ```remove_dc_offset=True```
+
+In the former case there's no HTK-specific preprocessing of frames, so NWaves settings are simple:
 
 ```C#
-// TODO
+var mfccOptions = new MfccOptions
+{
+    SamplingRate = samplingRate,
+    FeatureCount = 13,
+    FrameDuration = 0.025,
+    HopDuration = 0.01,
+    FilterBankSize = 23,
+    LowFrequency = 20,
+    NonLinearity = NonLinearityType.LogE,
+    DctType = "2N",
+    Window = WindowType.Hann,
+    PreEmphasis = 0.97,
+    LifterSize = 22
+};
+
+var extractor = new MfccExtractor(mfccOptions);
+var mfccVectors = extractor.ComputeFrom(signal);
+// or
+// var mfccVectors = extractor.ParallelComputeFrom(signal);
 ```
+
+In the latter case things get trickier. Use the following subclass of ```MfccExtractor```:
+
+```C#
+    class MfccExtractorKaldi : MfccExtractor
+    {
+        private readonly new float[] _windowSamples;
+        private readonly float _pre;
+
+        public MfccExtractorKaldi(MfccOptions options, WindowType window) : base(options)
+        {
+            _windowSamples = Window.OfType(window, FrameSize);
+            _preEmphasis = 0;
+            _pre = (float)options.PreEmphasis;
+        }
+
+        public override void ProcessFrame(float[] block, float[] features)
+        {
+            var mean = block.Take(FrameSize).Average();
+
+            for (var i = 0; i < FrameSize; i++)
+            {
+                block[i] -= mean;
+            }
+
+            for (var k = FrameSize - 1; k >= 1; k--)
+            {
+                block[k] -= block[k - 1] * _pre;
+            }
+            block[0] *= 1 - _pre;
+
+            block.ApplyWindow(_windowSamples);
+
+            base.ProcessFrame(block, features);
+        }
+    }
+```
+
+Pay attention to the constructor: its second parameter is the window type. In MFCC options the *rectangular window* must be specified:
+
+```C#
+
+var mfccOptions = new MfccOptions
+{
+    SamplingRate = samplingRate,
+    FeatureCount = 13,
+    FrameDuration = 0.025,
+    HopDuration = 0.01,
+    FilterBankSize = 23,
+    LowFrequency = 20,
+    NonLinearity = NonLinearityType.LogE,
+    DctType = "2N",
+    Window = WindowType.Rectangular, // !
+    PreEmphasis = 0.97,
+    LifterSize = 22
+};
+
+var extractor = new MfccExtractorKaldi(mfccOptions, WindowType.Hann);
+var mfccVectors = extractor.ComputeFrom(signal);
+// or
+// var mfccVectors = extractor.ParallelComputeFrom(signal);
+```
+
 
 ### NWaves and python_speech_features
 
@@ -376,5 +495,35 @@ var mfccExtractor = new FilterbankExtractor(
        // if power = 1.0
        // SpectrumType = SpectrumType.Magnitude
    });
+
+```
+
+## Frame centering in librosa
+
+Where possible, just set ```center=False``` in librosa.
+
+In librosa ```center=True``` means that the input signal is padded so that frame t is centered at y[t * hop_length]. Hence, this parameter does not affect MFCC algorithm per se, it simply changes the offset of frames. The simplest solution in NWaves is to set the signal offset for computations and skip first MFCC vectors in librosa (computed from padded part of the signal). The offset can be calculated as follows: 
+
+```C#
+
+var offset = hopSize - (fftSize2 / 2) % hopSize;
+
+var mfccVectors = extractor.ComputeFrom(signal, offset, signal.Length);
+// var mfccVectors = extractor.ParallelComputeFrom(signal, offset, signal.Length);
+
+// for 1-to-1 comparison, skip the first skipCount vectors in librosa results:
+// var skipCount = (offset + fftSize / 2) / hopSize;
+
+// for example:
+// fftSize = 1024
+// hopSize = 400
+
+// offset = 288
+// skipCount = 2
+
+// i.e. mfccVectors[0] corresponds to librosa_mfcc[:, 2]
+//      mfccVectors[1] corresponds to librosa_mfcc[:, 3]
+//      etc.
+
 
 ```
