@@ -402,7 +402,7 @@ float[][] PsfFilterbank(int samplingRate, int filterbankSize, int fftSize, doubl
 
     var bins = Enumerable
                   .Range(0, filterbankSize + 2)
-                  .Select(i => (float)Math.Floor(res * NWaves.Utils.Scale.MelToHerz(i * (high - low) / (filterbankSize + 1))))
+                  .Select(i => (float)Math.Floor(res * NWaves.Utils.Scale.MelToHerz(low + i * (high - low) / (filterbankSize + 1))))
                   .ToArray();
 
     for (var i = 0; i < filterbankSize; i++)
