@@ -1,11 +1,11 @@
 ## MFCC
 
-### NWaves and librosa / PyTorch
+### NWaves and librosa / PyTorch (default, HTK filterbank)
 
 Scheme:
 
-1) Spectrum: power spectrum
-2) Mel Filterbank: HTK-like (default in PyTorch) or Slaney (default in librosa)
+1) Spectrum: power spectrum (default) / magnitude spectrum
+2) Mel Filterbank: HTK-like (default in PyTorch)
 3) Nonlinearity: 10*Log10()
 4) DCT: 2N (default)
 
@@ -24,7 +24,8 @@ mfcc_transform = T.MFCC(
     melkwargs={
       'n_fft': n_fft,
       'n_mels': n_mels,
-      'hop_length': hop_length
+      'hop_length': hop_length,
+      'center': False
     }
 )
 
@@ -40,7 +41,7 @@ librosa:
 melspec = librosa.feature.melspectrogram(
   y=waveform.numpy()[0], sr=sample_rate, n_fft=n_fft,
   win_length=win_length, hop_length=hop_length,
-  n_mels=n_mels, htk=True, norm=None)
+  n_mels=n_mels, htk=True, center=False, norm=None)
 
 mfcc_librosa = librosa.feature.mfcc(
   S=librosa.core.spectrum.power_to_db(melspec),
@@ -125,7 +126,15 @@ var mfccVectors = extractor.ComputeFrom(signal);
 ```
 
 
-### NWaves and librosa only (Slaney mel-filterbank)
+### NWaves and librosa (default, Slaney mel-filterbank) / PyTorch
+
+Scheme:
+
+1) Spectrum: power spectrum (default) / magnitude spectrum
+2) Mel Filterbank: Slaney (default in librosa)
+3) Nonlinearity: 10*Log10()
+4) DCT: 2N (default)
+
 
 librosa (```htk=False```, i.e. Slaney mel-filterbank):
 
@@ -143,6 +152,32 @@ librosa.feature.mfcc(
     hop_length=512,
     center=False)
 ```
+
+PyTorch:
+
+```python
+n_fft = 1024
+win_length = None
+hop_length = 512
+n_mels = 40
+n_mfcc = 13
+
+mfcc_transform = T.MFCC(
+    sample_rate=sample_rate,
+    n_mfcc=n_mfcc,
+    melkwargs={
+      'n_fft': n_fft,
+      'n_mels': n_mels,
+      'hop_length': hop_length,
+      'mel_scale': 'slaney',
+      'norm': 'slaney',
+      'center': False
+    }
+)
+
+mfcc = mfcc_transform(signal)
+```
+
 
 NWaves:
 
@@ -295,7 +330,7 @@ var mfccVectors = extractor.ComputeFrom(signal);
 ```
 
 
-### NWaves and python_speech_features
+### NWaves and ```python_speech_features```
 
 Scheme:
 
@@ -443,6 +478,9 @@ mel_spectrogram = T.MelSpectrogram(
     hop_length=hop_length,
     power=2.0,
     n_mels=n_mels,
+    center=False,
+    norm=None,        # or 'slaney' if in librosa norm='slaney'
+    mel_scale='htk'   # or 'slaney' if in librosa htk=False
 )
 
 melspec = mel_spectrogram(waveform)
