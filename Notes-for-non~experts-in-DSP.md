@@ -106,6 +106,8 @@ var filtered = signal.Samples.Select(s => filter.Process(s));
 
 ### I want to get MFCC like in Kaldi/HTK
 
+[Watch video](https://www.youtube.com/watch?v=HvgQm87OIW4)
+
 Use ```MfccExtractor``` class with ```MfccHtkOptions```:
 
 ```C#
@@ -139,6 +141,8 @@ There are even more MFCC options - [read here](https://github.com/ar1st0crat/NWa
 
 
 ### I want to get MFCC like in librosa
+
+[Watch video](https://www.youtube.com/watch?v=HvgQm87OIW4)
 
 There are couple of important nuances in librosa:
 
