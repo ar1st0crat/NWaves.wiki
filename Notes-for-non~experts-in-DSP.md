@@ -108,96 +108,15 @@ var filtered = signal.Samples.Select(s => filter.Process(s));
 
 [Watch video](https://www.youtube.com/watch?v=HvgQm87OIW4)
 
-Use ```MfccExtractor``` class with ```MfccHtkOptions```:
-
-```C#
-var samplingRate = 16000;//Hz
-var featureCount = 13;
-var lowFreq = 200;//Hz
-var highFreq = 6800;//Hz
-var frameDuration = 0.025;//seconds
-
-var opts = new MfccHtkOptions(samplingRate, featureCount, frameDuration, lowFreq, highFreq)
-{
-    HopDuration = 0.010,//seconds
-};
-
-var extractor = new MfccExtractor(opts);
-var mfccs = extractor.ParallelComputeFrom(signal);
-```
-
-Keep in mind that HTK does the following pre-processing: zero-mean and pre-emphasis. Turn these settings off in HTK config if possible, because HTK does this pre-processing per frame instead of entire signal (which is weird given that frames overlap).
-
-Also, HTK DOESN't normalize signal! If it's normalized then multiply by 32768 before processing:
-
-```C#
-    signal.Amplify(32768);
-    var mfccs = extractor.ComputeFrom(signal);
-```
-
-[It's really a mess (( ](https://github.com/ar1st0crat/NWaves/blob/fc2bd3c2410e97881ef45fcc3eb324ba075820a3/NWaves.DemoForms/MfccForm.cs#L210-L302)
-
-There are even more MFCC options - [read here](https://github.com/ar1st0crat/NWaves/wiki/Feature-extractors#mfccpncc)
+[Read here](https://github.com/ar1st0crat/NWaves/wiki/MFCC-and-Mel-Spectrogram#nwaves-and-kaldi--pytorchkaldicompliance)
 
 
 ### I want to get MFCC like in librosa
 
 [Watch video](https://www.youtube.com/watch?v=HvgQm87OIW4)
 
-There are couple of important nuances in librosa:
+[Read here](https://github.com/ar1st0crat/NWaves/wiki/MFCC-and-Mel-Spectrogram#nwaves-and-librosa-default-slaney-mel-filterbank--pytorch)
 
-- htk = true or false
-
-This parameter essentially defines the weights of mel-filterbank (HTK-style or Slaney-style).
-
-- centering
-
-In NWaves, like in many other frameworks, frames are not centered the way they are centered by default in librosa (in fact, I don't quite understand this 'centering' thing in librosa), so this parameter must be set to False.
-
-Let's consider an example. Say we have the following setup in librosa:
-
-```Python
-mfccs = librosa.feature.mfcc(y, sr, n_mfcc=13,
-dct_type=2, norm='ortho', window='hamming',
-htk=False, n_mels=40, fmin=100, fmax=8000,
-n_fft=1024, hop_length=int(0.010*sr), center=False)
-```
-
-In NWaves it is equivalent to:
-
-```C#
-int sr = 22050;           // sampling rate
-int fftSize = 1024;
-double lowFreq = 100;     // if not specified, will be 0
-double highFreq = 8000;   // if not specified, will be samplingRate / 2
-int filterbankSize = 40;  // or 24 for htk=true (usually)
-
-// if 'htk=False' in librosa:
-var melBank = FilterBanks.MelBankSlaney(filterbankSize, fftSize, sr, lowFreq, highFreq);
-
-// if 'htk' parameter in librosa will be set to True, replace the previous line with these lines:
-// var melBands = FilterBanks.MelBands(filterbankSize, sr, lowFreq, highFreq);
-// var melBankHtk = FilterBanks.Triangular(fftSize, sr, melBands, null, Scale.HerzToMel);
-
-var opts = new MfccOptions
-{
-    SamplingRate = sr,
-    FrameDuration = (double)fftSize / sr,
-    HopDuration = 0.010,
-    FeatureCount = 13,
-    Filterbank = melBank,              // or melBankHtk if htk=True
-    NonLinearity = NonLinearityType.ToDecibel, // mandatory
-    Window = WindowTypes.Hamming,     // in librosa 'hann' is by default
-    LogFloor = 1e-10f,                // mandatory
-    DctType="2N",
-    LifterSize = 0
-};
-
-var extractor = new MfccExtractor(opts);
-var mfccs = extractor.ParallelComputeFrom(signal);
-```
-
-And there are even more options - [read here](https://github.com/ar1st0crat/NWaves/wiki/Feature-extractors#mfccpncc)
 
 ### MfccExtractor produces strange results
 
