@@ -25,7 +25,7 @@ double freq = 1000;             // 1000 Hz, for example
 double f = freq / samplingRate; // normalize frequency onto [0, 0.5] range
 
 int order = 5;
-var filter = new Butterworth.HighPassFilter(order, f);
+var filter = new Butterworth.HighPassFilter(f, order);
 
 // another example - FIR lowpass filter:
 order = 25;
